@@ -84,7 +84,7 @@ fun ReaderScreen(vm: ReaderViewModel, activity: ReaderActivity) {
         // A page that scrolls keeps its own swipes; there only the strip at the bottom opens the notes.
         swipes = { fromBottom ->
             vm.app.value?.swipeUpNotes != false && vm.panel.value == Panel.NONE && !vm.selecting.value && vm.state.value is ReaderState.Ready &&
-                (vm.look.value?.scroll != true && (vm.engine as? PdfEngine)?.zoomed != true || fromBottom < 56.dp.toPx())
+                (vm.look.value?.let { if (vm.engine is PdfEngine) it.pagesScroll else it.scroll } != true && (vm.engine as? PdfEngine)?.zoomed != true || fromBottom < 56.dp.toPx())
         },
         slides = { vm.app.value?.edgeBrightness == true && vm.panel.value == Panel.NONE && !vm.selecting.value },
         onSwipeUp = { vm.show(Panel.NOTES) }, onSlide = activity::brighten, onSlideEnd = activity::keepBrightness,
@@ -102,7 +102,7 @@ fun ReaderScreen(vm: ReaderViewModel, activity: ReaderActivity) {
                             LaunchedEffect(engine) { vm.attach(engine) }
                             val app by vm.app.collectAsStateWithLifecycle()
                             val panel by vm.panel.collectAsStateWithLifecycle()
-                            PdfPages(engine, it.scroll, app?.animateTurns != false, panel == Panel.NONE, app?.leftTap ?: TapAction.BACK, app?.rightTap ?: TapAction.NEXT, vm::toggleControls)
+                            PdfPages(engine, it.pagesScroll, app?.animateTurns != false, panel == Panel.NONE, app?.leftTap ?: TapAction.BACK, app?.rightTap ?: TapAction.NEXT, vm::toggleControls)
                         }
                     }
                 }
@@ -256,7 +256,7 @@ private fun Controls(vm: ReaderViewModel, ready: ReaderState.Ready, onLeave: () 
             // Null stands for the text version.
             SegmentedChoice(
                 listOf(false to stringResource(R.string.turn_pages), true to stringResource(R.string.scroll), null to stringResource(R.string.as_text)),
-                if (pdf == null) null else look?.scroll == true, Modifier.padding(vertical = 6.dp),
+                if (pdf == null) null else look?.pagesScroll == true, Modifier.padding(vertical = 6.dp),
             ) { choice -> if (choice == null) vm.showText() else { vm.setPdfScroll(choice); vm.showPages() } }
             making?.let {
                 Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {

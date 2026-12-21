@@ -30,7 +30,11 @@ data class Look(
     val brightness: Float? = null,
     val justify: Boolean = false,
     val splitWords: Boolean = true,
+    /** Whether the pages of a PDF scroll. Null until chosen: they then move the way text does. */
+    val scrollPages: Boolean? = null,
 ) {
+    val pagesScroll get() = scrollPages ?: scroll
+
     fun toJson(): String = json.encodeToString(serializer(), this)
 
     companion object {

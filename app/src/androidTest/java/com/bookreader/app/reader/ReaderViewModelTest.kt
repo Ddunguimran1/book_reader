@@ -215,6 +215,25 @@ class ReaderViewModelTest {
     }
 
     @Test
+    fun `the pages and the text of a PDF scroll on their own`() {
+        fun pdf(name: String, look: String?) = runBlocking { books.insert(aBook(name).copy(format = com.bookreader.app.data.BookFormat.PDF, look = look)) }
+        fun ReaderViewModel.ways() = look.value!!.let { it.pagesScroll to it.scroll }
+        val id = pdf("p", null)
+        val vm = reading(book = id)
+        until { vm.look.value != null }
+        act { vm.setPdfScroll(true) }
+        until { vm.ways() == (true to false) }
+        act { vm.setPdfScroll(false); vm.changeLook(vm.look.value!!.copy(scroll = true)) }
+        until { vm.ways() == (false to true) && Look.fromJson(books.byId(id)!!.look)!!.let { it.scroll && !it.pagesScroll } }
+        val again = reading(book = id)
+        until { again.look.value != null }
+        assertEquals("both are remembered", false to true, again.ways())
+        val stuck = reading(book = pdf("stuck", """{"scroll":true}"""))
+        until { stuck.look.value != null }
+        assertEquals("a book from before is put right", true to false, stuck.ways())
+    }
+
+    @Test
     fun `volume keys turn pages only over the bare page`() {
         val down = android.view.KeyEvent.KEYCODE_VOLUME_DOWN
         val up = android.view.KeyEvent.KEYCODE_VOLUME_UP

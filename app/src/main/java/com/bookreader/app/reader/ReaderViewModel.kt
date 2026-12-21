@@ -99,7 +99,8 @@ class ReaderViewModel(
             if (book == null || open == null) {
                 opened.value = ReaderState.Failed
             } else {
-                ownLook.value = Look.fromJson(book.look)
+                // The switch for a PDF's pages used to be stored as the one for text, which left the text scrolling.
+                ownLook.value = Look.fromJson(book.look)?.let { if (book.format == BookFormat.PDF && it.scrollPages == null) it.copy(scroll = false, scrollPages = it.scroll) else it }
                 app.filterNotNull().first()
                 opened.value = ReaderState.Ready(book, open)
             }
@@ -340,14 +341,14 @@ class ReaderViewModel(
         }
     }
 
-    /** A PDF has only this one choice, and it never changes how other books look. */
+    /** Only for the pages of this PDF: its text and other books keep their own way of moving. */
     fun setPdfScroll(on: Boolean) {
         if (ownLook.value == null) setOnlyThisBook(true)
-        changeLook((look.value ?: Look()).copy(scroll = on))
+        changeLook((look.value ?: Look()).copy(scrollPages = on))
     }
 
     fun setOnlyThisBook(on: Boolean) {
-        val own = if (on) look.value ?: Look() else null
+        val own = if (on) (look.value ?: Look()).let { it.copy(scrollPages = it.pagesScroll) } else null
         ownLook.value = own
         keep { books.saveLook(bookId, own?.toJson()) }
     }
