@@ -15,6 +15,8 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1"
+        // Every phone sold; the others are only for emulators, and each adds the scan reader again.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true }
@@ -60,6 +62,8 @@ dependencies {
     ksp(libs.room.compiler)
     implementation(libs.datastore)
     implementation(libs.serialization)
+    implementation(libs.pdfbox)
+    implementation(libs.mlkit.text)
     debugImplementation(libs.compose.test.manifest)
     testImplementation(libs.junit)
     androidTestImplementation(libs.compose.test)

@@ -1,5 +1,7 @@
 package com.bookreader.app.reader
 
+import com.bookreader.app.ui.ProgressLine
+import com.bookreader.app.data.BookFormat
 import org.readium.r2.navigator.Decoration
 import com.bookreader.app.notes.paint
 import com.bookreader.app.data.TapAction
@@ -96,7 +98,7 @@ fun ReaderScreen(vm: ReaderViewModel, activity: ReaderActivity) {
                     when (val open = now.open) {
                         is EpubBook -> EpubPages(vm, activity, open, it)
                         is PdfBook -> {
-                            val engine = remember(open) { PdfEngine(open, vm.place.value?.position ?: now.book.position) }
+                            val engine = remember(open) { PdfEngine(open, vm.place.value?.position ?: now.book.position, now.book.percent) }
                             LaunchedEffect(engine) { vm.attach(engine) }
                             val app by vm.app.collectAsStateWithLifecycle()
                             val panel by vm.panel.collectAsStateWithLifecycle()
@@ -246,8 +248,29 @@ private fun Controls(vm: ReaderViewModel, ready: ReaderState.Ready, onLeave: () 
                 Modifier.fillMaxWidth().padding(bottom = 6.dp), vm::goBack,
             )
         }
-        if (pdf != null) {
-            SegmentedChoice(listOf(false to stringResource(R.string.turn_pages), true to stringResource(R.string.scroll)), look?.scroll == true, Modifier.padding(vertical = 6.dp), vm::setPdfScroll)
+        if (ready.book.format == BookFormat.PDF) {
+            val making by vm.making.collectAsStateWithLifecycle()
+            // Null stands for the text version.
+            SegmentedChoice(
+                listOf(false to stringResource(R.string.turn_pages), true to stringResource(R.string.scroll), null to stringResource(R.string.as_text)),
+                if (pdf == null) null else look?.scroll == true, Modifier.padding(vertical = 6.dp),
+            ) { choice -> if (choice == null) vm.showText() else { vm.setPdfScroll(choice); vm.showPages() } }
+            making?.let {
+                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            when {
+                                it.failed -> stringResource(R.string.no_text)
+                                it.total == 0 -> stringResource(R.string.reading_words)
+                                else -> stringResource(R.string.reading_words_n, it.done + 1, it.total)
+                            },
+                            style = Type.small, color = Palette.quiet,
+                        )
+                        if (!it.failed) ProgressLine(if (it.total == 0) 0.0 else it.done / it.total.toDouble(), Modifier.fillMaxWidth())
+                    }
+                    GlyphButton(Glyph.CLOSE, stringResource(if (it.failed) R.string.close else R.string.stop), onClick = vm::stopMaking)
+                }
+            }
         }
         Row(Modifier.fillMaxWidth()) {
             val tool: @Composable (Glyph, Int, Panel) -> Unit = { glyph, name, panel ->

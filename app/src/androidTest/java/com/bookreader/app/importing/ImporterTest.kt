@@ -209,4 +209,27 @@ class ImporterTest {
         assertTrue(runBlocking { importer.relink(lost, Uri.fromFile(file("found.epub", "one"))) })
         library().single().let { assertFalse(it.missing); assertTrue(it.ownCopy); assertEquals("page 9", it.position) }
     }
+
+    @Test
+    fun `a book handed over by another app is added once and then simply opened`() = runBlocking {
+        val file = File(testApp.cacheDir, "handed.epub").apply { writeText("handed over") }
+        val first = importer.bring(Uri.fromFile(file)) as Brought.Here
+        assertEquals("handed", books.byId(first.book)!!.title)
+        assertEquals("the same book again", first, importer.bring(Uri.fromFile(file)))
+        importer.remove(books.byId(first.book)!!)
+        assertEquals("a removed one comes back with its place", first, importer.bring(Uri.fromFile(file)))
+        assertEquals(false, books.byId(first.book)!!.removed)
+        file.writeText("bad book")
+        assertEquals(true, importer.bring(Uri.fromFile(file)) is Brought.Not)
+        assertEquals(Brought.Not(SkipReason.UNREADABLE), importer.bring(Uri.parse("content://nowhere/1")))
+    }
+
+    @Test
+    fun `only files Android hands over are accepted`() {
+        val inside = android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("file:///data/data/com.bookreader.app/databases/books.db"))
+        assertEquals(null, bookIn(inside))
+        assertEquals(null, bookIn(android.content.Intent()))
+        val shared = android.content.Intent(android.content.Intent.ACTION_SEND).putExtra(android.content.Intent.EXTRA_STREAM, Uri.parse("content://a/b"))
+        assertEquals(Uri.parse("content://a/b"), bookIn(shared))
+    }
 }

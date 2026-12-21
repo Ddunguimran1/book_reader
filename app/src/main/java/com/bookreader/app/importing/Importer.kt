@@ -39,7 +39,13 @@ fun interface Inspector {
     suspend fun inspect(uri: Uri, fileName: String): Inspection
 }
 
-private class Skipped(val reason: SkipReason) : Exception()
+/** [book] is set when the file is a book that is already here. */
+private class Skipped(val reason: SkipReason, val book: Long? = null) : Exception()
+
+sealed interface Brought {
+    data class Here(val book: Long) : Brought
+    data class Not(val reason: SkipReason) : Brought
+}
 
 /** Brings books in. Never changes or deletes anything in the reader's own folders. */
 class Importer(
@@ -80,22 +86,32 @@ class Importer(
         uris.forEachIndexed { i, uri -> report(i) { addFile(uri, names[i]) } }
     }
 
-    private suspend fun addFile(uri: Uri, name: String) {
+    /** Adds one file from another app and says which book it is. One already in the library is simply that book. */
+    suspend fun bring(uri: Uri): Brought = work {
+        try {
+            Brought.Here(addFile(uri, nameOf(uri)))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            if (e is Error && e !is OutOfMemoryError) throw e
+            (e as? Skipped)?.book?.let(Brought::Here) ?: Brought.Not(reasonFor(e))
+        }
+    }
+
+    private suspend fun addFile(uri: Uri, name: String): Long {
         val part = File(store, "incoming.part")
         try {
             val fingerprint = copy(uri, part)
             val known = books.byFingerprint(fingerprint)
-            if (known != null && !known.removed && !known.missing) throw Skipped(SkipReason.DUPLICATE)
+            if (known != null && !known.removed && !known.missing) throw Skipped(SkipReason.DUPLICATE, known.id)
             val found = if (known == null) inspect(Uri.fromFile(part), name) else null
             val file = File(store, "$fingerprint.book")
             val size = part.length()
             if (!part.renameTo(file)) throw IOException("Could not keep the copy")
             val kept = Uri.fromFile(file).toString()
-            if (known != null) {
-                books.saveFile(known.id, kept, true, fingerprint, size, 0, removed = false)
-            } else {
-                insert(found!!, kept, true, fingerprint, size, 0)
-            }
+            if (known == null) return insert(found!!, kept, true, fingerprint, size, 0)
+            books.saveFile(known.id, kept, true, fingerprint, size, 0, removed = false)
+            return known.id
         } finally {
             part.delete()
         }
@@ -184,6 +200,13 @@ class Importer(
 
     private suspend fun <R> work(job: suspend () -> R): R = withContext(Dispatchers.IO) { oneAtATime.withLock { job() } }
 
+    private fun reasonFor(e: Throwable): SkipReason {
+        if (e is Skipped) return e.reason
+        // Asked of the error itself, because the half copy that filled the phone is already gone.
+        val full = generateSequence(e) { it.cause }.take(9).any { it is ErrnoException && it.errno == OsConstants.ENOSPC }
+        return if (full) SkipReason.NO_SPACE else SkipReason.UNREADABLE
+    }
+
     /** One bad file is noted and never stops the rest. */
     private suspend fun report(index: Int, file: FolderFile? = null, job: suspend () -> Unit) {
         fun set(state: ImportState, reason: SkipReason? = null) =
@@ -194,14 +217,10 @@ class Importer(
             null
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Skipped) {
-            e.reason
         } catch (e: Exception) {
-            // Asked of the error itself, because the half copy that filled the phone is already gone.
-            val full = generateSequence<Throwable>(e) { it.cause }.take(9).any { it is ErrnoException && it.errno == OsConstants.ENOSPC }
-            if (full) SkipReason.NO_SPACE else SkipReason.UNREADABLE
-        } catch (_: OutOfMemoryError) {
-            SkipReason.UNREADABLE
+            reasonFor(e)
+        } catch (e: OutOfMemoryError) {
+            reasonFor(e)
         }
         if (reason == null) set(ImportState.DONE) else set(ImportState.SKIPPED, reason)
         if (file != null && reason != null && reason != SkipReason.UNREADABLE && reason != SkipReason.NO_SPACE) {
@@ -214,11 +233,11 @@ class Importer(
         is Inspection.Skip -> throw Skipped(found.reason)
     }
 
-    private suspend fun insert(found: Inspection.Ok, uri: String, ownCopy: Boolean, fingerprint: String, size: Long, modified: Long) {
+    private suspend fun insert(found: Inspection.Ok, uri: String, ownCopy: Boolean, fingerprint: String, size: Long, modified: Long): Long {
         val cover = found.cover?.let { bitmap ->
             File(coverStore, "$fingerprint.jpg").also { file -> file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it) } }.path
         }
-        books.insert(
+        return books.insert(
             Book(
                 title = found.title, author = found.author, format = found.format, uri = uri, ownCopy = ownCopy,
                 fingerprint = fingerprint, size = size, modified = modified, coverPath = cover, addedAt = now(),

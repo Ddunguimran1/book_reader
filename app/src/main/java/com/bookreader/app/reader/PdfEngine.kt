@@ -94,9 +94,9 @@ class PdfBook(file: ParcelFileDescriptor) : OpenBook {
     }
 }
 
-class PdfEngine(val book: PdfBook, position: String?) : ReaderEngine {
+class PdfEngine(val book: PdfBook, position: String?, percent: Double = 0.0) : ReaderEngine {
     private val last = book.pageCount - 1
-    val start = (position?.toIntOrNull() ?: 0).coerceIn(0, last)
+    val start = (position?.toIntOrNull() ?: (percent * last).roundToInt()).coerceIn(0, last)
     private val here = MutableStateFlow<Place?>(placeAt(start))
     override val place = here.asStateFlow()
 

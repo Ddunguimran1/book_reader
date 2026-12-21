@@ -250,7 +250,7 @@ class MainActivity : AppCompatActivity() {
         val find = rememberLauncherForActivityResult(OpenDocument()) { uri: Uri? ->
             if (uri != null) app.scope.launch { wrong = !app.importer.relink(book, uri) }
         }
-        BookDetailsScreen(book, wrong, onRead, { find.launch(BOOK_FILES) }, { onBack(); app.scope.launch { app.importer.remove(book) } }, onBack)
+        BookDetailsScreen(book, wrong, onRead, { find.launch(BOOK_FILES) }, { onBack(); app.scope.launch { app.importer.remove(book); app.texts.forget(book) } }, onBack)
     }
 }
 

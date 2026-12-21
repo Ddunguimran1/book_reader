@@ -147,6 +147,7 @@ fun LicencesScreen(onBack: () -> Unit) = Column(Modifier.fillMaxSize()) {
     BackHeader(stringResource(R.string.licences), onBack)
     Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Text(stringResource(R.string.licences_readium))
+        Text(stringResource(R.string.licences_pdf), Modifier.padding(top = 16.dp))
         Text(fonts, Modifier.padding(vertical = 24.dp), style = Type.tiny, color = Palette.quiet)
     }
 }

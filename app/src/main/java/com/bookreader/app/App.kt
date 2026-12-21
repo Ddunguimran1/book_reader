@@ -1,5 +1,6 @@
 package com.bookreader.app
 
+import com.bookreader.app.pdftext.TextVersions
 import com.bookreader.app.data.Backups
 import android.app.Application
 import android.content.Context
@@ -29,6 +30,7 @@ class App : Application() {
     val inspector by lazy { BookInspector(this) }
     val books by lazy { BookDatabase.open(this).books() }
     val backups by lazy { Backups(this, books, settings) }
+    val texts by lazy { TextVersions(this, inspector, scope) }
     val importer by lazy {
         Importer(this, books, inspector::inspect, PickedFolders(this), folders = { settings.flow.first().folders })
     }

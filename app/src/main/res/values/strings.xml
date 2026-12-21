@@ -73,6 +73,7 @@
     <!-- Reading -->
     <string name="show_controls">Show controls</string>
     <string name="back_to_library">Back to library</string>
+    <string name="opening_book">Opening the book</string>
     <string name="cannot_open">This book can’t be opened</string>
     <string name="cannot_open_detail">The file may be damaged, moved or deleted. Your place in it is safe.</string>
     <string name="add_bookmark">Add bookmark</string>
@@ -189,6 +190,11 @@
     <string name="font_dyslexic" translatable="false">OpenDyslexic</string>
     <string name="turn_pages">Turn pages</string>
     <string name="scroll">Scroll</string>
+    <string name="as_text">Text</string>
+    <string name="stop">Stop</string>
+    <string name="reading_words">Getting the words from this PDF</string>
+    <string name="reading_words_n">Getting the words: page %1$d of %2$d. You can keep reading.</string>
+    <string name="no_text">The words in this PDF can’t be read.</string>
     <string name="more_options">More options</string>
     <string name="margins">Margins</string>
     <string name="line_spacing">Line spacing</string>
@@ -271,4 +277,5 @@
     <string name="animate_turns">Page turn animation</string>
     <string name="licences">Licences</string>
     <string name="licences_readium">Books are opened with the Readium Kotlin Toolkit. Copyright 2024 Readium Foundation. All rights reserved. Used under the BSD 3-Clause licence.</string>
+    <string name="licences_pdf">Words in PDFs are read with PdfBox-Android, under the Apache License 2.0, and Bouncy Castle, under the MIT licence. Scanned pages are read on this phone with Google ML Kit.</string>
 </resources>

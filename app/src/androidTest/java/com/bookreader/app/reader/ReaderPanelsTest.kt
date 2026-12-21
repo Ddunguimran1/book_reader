@@ -1,5 +1,7 @@
 package com.bookreader.app.reader
 
+import kotlinx.coroutines.cancelAndJoin
+import androidx.lifecycle.viewModelScope
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -38,15 +40,21 @@ class ReaderPanelsTest {
     private val engine = FakeEngine()
     private var left = false
 
+    private val screens = mutableListOf<ReaderViewModel>()
+    private fun screen(id: Long, books: com.bookreader.app.data.BookDao, settings: com.bookreader.app.data.Settings, open: suspend (com.bookreader.app.data.Book) -> OpenBook?, scope: kotlinx.coroutines.CoroutineScope, now: () -> Long = System::currentTimeMillis) =
+        ReaderViewModel(id, books, settings, open, scope, now = now).also { screens += it }
+
     @After
     fun stop() {
         scope.cancel()
+        // A screen still listening to a closed database would bring the whole run down.
+        runBlocking { screens.forEach { it.viewModelScope.coroutineContext[kotlinx.coroutines.Job]!!.cancelAndJoin() } }
         db.close()
     }
 
     private fun show(book: FakeBook): ReaderViewModel {
         val id = runBlocking { db.books().insert(aBook("Moby-Dick")) }
-        val vm = ReaderViewModel(id, db.books(), settings, { book }, scope)
+        val vm = screen(id, db.books(), settings, { book }, scope)
         compose.waitUntil(5000) { vm.state.value is ReaderState.Ready }
         vm.attach(engine)
         engine.place.value = Place("a", 0.31, chapter = "The Chart", part = "c44", chapterNumber = 0, chapterStepsLeft = 12.0)

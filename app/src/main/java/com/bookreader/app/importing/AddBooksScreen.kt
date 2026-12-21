@@ -99,7 +99,7 @@ private fun ItemRow(item: ImportItem) = Column {
     HorizontalDivider(color = Palette.line)
 }
 
-private val SkipReason.words
+internal val SkipReason.words
     get() = when (this) {
         SkipReason.DAMAGED -> R.string.skip_damaged
         SkipReason.PROTECTED -> R.string.skip_protected

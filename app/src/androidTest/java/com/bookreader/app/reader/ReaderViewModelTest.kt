@@ -1,5 +1,7 @@
 package com.bookreader.app.reader
 
+import kotlinx.coroutines.cancelAndJoin
+import androidx.lifecycle.viewModelScope
 import com.bookreader.app.data.NoteColor
 import android.net.Uri
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -61,13 +63,19 @@ class ReaderViewModelTest {
     private val engine = FakeEngine()
     private val id = runBlocking { books.insert(aBook("a")) }
 
+    private val screens = mutableListOf<ReaderViewModel>()
+    private fun screen(id: Long, books: com.bookreader.app.data.BookDao, settings: com.bookreader.app.data.Settings, open: suspend (com.bookreader.app.data.Book) -> OpenBook?, scope: kotlinx.coroutines.CoroutineScope, now: () -> Long = System::currentTimeMillis) =
+        ReaderViewModel(id, books, settings, open, scope, now = now).also { screens += it }
+
     @After
     fun stop() {
         scope.cancel()
+        // A screen still listening to a closed database would bring the whole run down.
+        runBlocking { screens.forEach { it.viewModelScope.coroutineContext[kotlinx.coroutines.Job]!!.cancelAndJoin() } }
         db.close()
     }
 
-    private fun reading(open: OpenBook? = FakeBook(), book: Long = id) = ReaderViewModel(book, books, settings, { open }, scope).also { vm ->
+    private fun reading(open: OpenBook? = FakeBook(), book: Long = id) = screen(book, books, settings, { open }, scope).also { vm ->
         until { vm.state.value != ReaderState.Loading }
         act { vm.attach(engine) }
     }
@@ -124,7 +132,7 @@ class ReaderViewModelTest {
     fun `a book that cannot be opened says so`() {
         assertEquals(ReaderState.Failed, reading(open = null).state.value)
         assertEquals(ReaderState.Failed, reading(book = 999).state.value)
-        val throwing = ReaderViewModel(id, books, settings, { throw SecurityException() }, scope)
+        val throwing = screen(id, books, settings, { throw SecurityException() }, scope)
         until { throwing.state.value == ReaderState.Failed }
     }
 
@@ -290,7 +298,7 @@ class ReaderViewModelTest {
     @Test
     fun `reading time counts turns and forgives a phone left open`() {
         var clock = 1_000_000L
-        val vm = ReaderViewModel(id, books, settings, { FakeBook() }, scope, now = { clock })
+        val vm = screen(id, books, settings, { FakeBook() }, scope, now = { clock })
         until { vm.state.value != ReaderState.Loading }
         act { vm.attach(engine); engine.place.value = Place("a", 0.1); vm.resumed() }
         clock += 60_000

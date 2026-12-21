@@ -57,10 +57,11 @@ class ReaderActivity : AppCompatActivity(), EpubNavigatorFragment.Listener, Epub
                     open = { book ->
                         withContext(Dispatchers.IO) { when (book.format) {
                             BookFormat.EPUB -> app.inspector.open(book.uri.toUri())?.let { EpubBook.of(it) }
-                            BookFormat.PDF -> contentResolver.openFileDescriptor(book.uri.toUri(), "r")?.let(::PdfBook)
+                            // A place in the text version is stored as a locator, a place in the PDF as a page number.
+                            BookFormat.PDF -> (if (book.position?.startsWith("{") == true) app.texts.open(book) else null) ?: contentResolver.openFileDescriptor(book.uri.toUri(), "r")?.let(::PdfBook)
                         } }
                     },
-                    saveScope = app.scope,
+                    saveScope = app.scope, texts = app.texts,
                 )
             }
         }

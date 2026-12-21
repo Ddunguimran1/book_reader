@@ -1,5 +1,9 @@
 package com.bookreader.app.reader
 
+import kotlinx.coroutines.flow.flowOf
+import com.bookreader.app.pdftext.TextVersions
+import com.bookreader.app.pdftext.Making
+import com.bookreader.app.data.BookFormat
 import kotlinx.coroutines.CancellationException
 import android.util.Log
 import java.time.LocalDate
@@ -54,6 +58,7 @@ class ReaderViewModel(
     /** Outlives the window, so the last page turn is always written. */
     private val saveScope: CoroutineScope,
     private val now: () -> Long = System::currentTimeMillis,
+    private val texts: TextVersions? = null,
 ) : ViewModel() {
     private val opened = MutableStateFlow<ReaderState>(ReaderState.Loading)
     val state = opened.asStateFlow()
@@ -219,6 +224,56 @@ class ReaderViewModel(
         draft.value = null
         if (shown.value == Panel.NOTE) shown.value = noteFrom
         keep { books.deleteNote(note.id) }
+    }
+
+    /** How far the text version of this PDF is, while it is being made. */
+    val making: StateFlow<Making?> = combine(texts?.making ?: flowOf(null), opened) { made, state ->
+        made.takeIf { it?.fingerprint == (state as? ReaderState.Ready)?.book?.fingerprint }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    private var waiting: Job? = null
+
+    /** Shows a PDF as flowing text, making that version first if there is none yet. */
+    fun showText() {
+        val texts = texts ?: return
+        val book = (opened.value as? ReaderState.Ready)?.takeIf { it.open is PdfBook }?.book ?: return
+        if (!texts.has(book)) {
+            texts.make(book)
+            waiting?.cancel()
+            waiting = viewModelScope.launch {
+                texts.making.first { it?.fingerprint != book.fingerprint }
+                // Someone who went on reading is not pulled away; the next tap opens it at once.
+                if (texts.has(book) && shown.value == Panel.CONTROLS) showText()
+            }
+            return
+        }
+        swap { texts.asText(book, current.value?.position?.toIntOrNull() ?: 0) }
+    }
+
+    fun showPages() {
+        val now = opened.value as? ReaderState.Ready ?: return
+        if (now.open is PdfBook || now.book.format != BookFormat.PDF) return
+        swap { texts?.asPages(now.book, current.value?.position) }
+    }
+
+    fun stopMaking() { waiting?.cancel(); texts?.stop() }
+
+    private var swapping: Job? = null
+
+    /** Puts another version of the same book on the screen, at the same words. */
+    private fun swap(to: suspend () -> Pair<OpenBook, String>?) {
+        if (swapping?.isActive == true) return
+        swapping = viewModelScope.launch {
+            val old = opened.value as? ReaderState.Ready ?: return@launch
+            val percent = current.value?.percent ?: 0.0
+            val (open, position) = runCatching { to() }.getOrNull() ?: return@launch
+            following?.cancel()
+            engine = null
+            current.value = null
+            origin.value = null
+            shown.value = Panel.NONE
+            opened.value = ReaderState.Ready(old.book.copy(position = position.ifEmpty { null }, percent = percent), open)
+            old.open.close()
+        }
     }
 
     private var since: Long? = null
