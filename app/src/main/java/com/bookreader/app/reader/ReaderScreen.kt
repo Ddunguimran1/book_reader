@@ -60,6 +60,7 @@ import com.bookreader.app.ui.PrimaryButton
 import com.bookreader.app.ui.QuietButton
 import com.bookreader.app.ui.SegmentedChoice
 import com.bookreader.app.ui.Type
+import com.bookreader.app.ui.keepTouches
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.shared.ExperimentalReadiumApi
 import kotlin.math.roundToInt
@@ -83,7 +84,8 @@ fun ReaderScreen(vm: ReaderViewModel, activity: ReaderActivity) {
                             val engine = remember(open) { PdfEngine(open, vm.place.value?.position ?: now.book.position) }
                             LaunchedEffect(engine) { vm.attach(engine) }
                             val app by vm.app.collectAsStateWithLifecycle()
-                            PdfPages(engine, it.scroll, app?.animateTurns != false, vm::toggleControls)
+                            val panel by vm.panel.collectAsStateWithLifecycle()
+                            PdfPages(engine, it.scroll, app?.animateTurns != false, panel == Panel.NONE, vm::toggleControls)
                         }
                     }
                 }
@@ -135,6 +137,8 @@ private fun EpubPages(vm: ReaderViewModel, activity: ReaderActivity, book: EpubB
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout).padding(top = 12.dp)) {
         Box(Modifier.weight(1f).fillMaxWidth().testTag("epub")) {
             if (ready) AndroidFragment<EpubNavigatorFragment>(Modifier.fillMaxSize()) { pages = it; activity.attach(it, book) }
+            val shown by activity.pageShown.collectAsStateWithLifecycle()
+            if (!shown) CircularProgressIndicator(Modifier.align(Alignment.Center), color = look.theme.ink.copy(alpha = 0.72f))
         }
         val label = stringResource(R.string.show_controls)
         Row(
@@ -173,7 +177,7 @@ private fun Controls(vm: ReaderViewModel, ready: ReaderState.Ready, onLeave: () 
     val percent = ((place?.percent ?: 0.0) * 100).roundToInt()
     val where = if (pdf != null) stringResource(R.string.page_of, (place?.position?.toIntOrNull() ?: 0) + 1, pdf.pageCount) else place?.chapter ?: ready.book.title
 
-    Row(Modifier.fillMaxWidth().background(Palette.raised).statusBarsPadding().padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().keepTouches().background(Palette.raised).statusBarsPadding().padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         GlyphButton(Glyph.BACK, stringResource(R.string.back_to_library), onClick = onLeave)
         Column(Modifier.weight(1f)) {
             Text(ready.book.title, Modifier.semantics { heading() }, style = Type.strong, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -186,7 +190,7 @@ private fun Controls(vm: ReaderViewModel, ready: ReaderState.Ready, onLeave: () 
     }
 
     Column(
-        Modifier.align(Alignment.BottomCenter).widthIn(max = 560.dp).fillMaxWidth().clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+        Modifier.align(Alignment.BottomCenter).widthIn(max = 560.dp).fillMaxWidth().keepTouches().clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
             .background(Palette.raised).navigationBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {

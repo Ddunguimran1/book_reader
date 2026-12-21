@@ -1,5 +1,11 @@
 package com.bookreader.app.reader
 
+import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -70,23 +76,29 @@ private class Zoom {
 }
 
 @Composable
-fun PdfPages(engine: PdfEngine, scroll: Boolean, animate: Boolean, onMiddleTap: () -> Unit) {
+fun PdfPages(engine: PdfEngine, scroll: Boolean, animate: Boolean, bare: Boolean, onMiddleTap: () -> Unit) {
     val zoom = remember { Zoom() }
     val book = engine.book
     val list = rememberLazyListState(engine.page)
     val pager = rememberPagerState(engine.page) { book.pageCount }
     val middle by rememberUpdatedState(onMiddleTap)
     val scrolls by rememberUpdatedState(scroll)
+    val turnsByTap by rememberUpdatedState(bare && !scroll)
 
     LaunchedEffect(scroll, animate) {
         // Switching between turning and scrolling keeps the page.
         if (scroll) list.scrollToItem(engine.page) else pager.scrollToPage(engine.page)
-        engine.requests.collect { (page, glide) ->
-            when {
-                scroll && glide && animate -> list.animateScrollToItem(page)
-                scroll -> list.scrollToItem(page)
-                glide && animate -> pager.animateScrollToPage(page)
-                else -> pager.scrollToPage(page)
+        // Latest, because a finger on a moving page cancels that one glide; it must not end the listening.
+        engine.requests.collectLatest { (page, glide) ->
+            try {
+                when {
+                    scroll && glide && animate -> list.animateScrollToItem(page)
+                    scroll -> list.scrollToItem(page)
+                    glide && animate -> pager.animateScrollToPage(page)
+                    else -> pager.scrollToPage(page)
+                }
+            } finally {
+                engine.arrived(page)
             }
         }
     }
@@ -100,8 +112,11 @@ fun PdfPages(engine: PdfEngine, scroll: Boolean, animate: Boolean, onMiddleTap: 
         }.collect(engine::showing)
     }
 
-    BoxWithConstraints(
+    val controls = stringResource(R.string.show_controls)
+    // Page order and tap sides stay the same on right-to-left phones.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { BoxWithConstraints(
         Modifier.fillMaxSize().background(PDF_GROUND).clipToBounds().testTag("pdf")
+            .semantics { onClick(controls) { middle(); true } }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -130,7 +145,7 @@ fun PdfPages(engine: PdfEngine, scroll: Boolean, animate: Boolean, onMiddleTap: 
                     },
                     onTap = {
                         when {
-                            scrolls || it.x in size.width * 0.3f..size.width * 0.7f -> middle()
+                            !turnsByTap || it.x in size.width * 0.3f..size.width * 0.7f -> middle()
                             it.x < size.width * 0.3f -> engine.previous()
                             else -> engine.next()
                         }
@@ -155,7 +170,7 @@ fun PdfPages(engine: PdfEngine, scroll: Boolean, animate: Boolean, onMiddleTap: 
                 Box(Modifier.fillMaxSize(), Alignment.Center) { PdfPage(book, page, width, height, if (page == pager.currentPage) zoom.settled else 1f) }
             }
         }
-    }
+    } }
 }
 
 @Composable

@@ -63,7 +63,7 @@ class PdfBook(file: ParcelFileDescriptor) : OpenBook {
         oneAtATime.withLock { if (closed) null else runCatching { renderer.openPage(index).use(use) }.getOrNull() }
     }
 
-    suspend fun size(index: Int): IntSize? = page(index) { IntSize(max(1, it.width), max(1, it.height)) }
+    suspend fun size(index: Int): IntSize? = page(index) { max(1, it.width).let { w -> IntSize(w, it.height.coerceIn(1, w * 20)) } }
 
     /** Null when the page is damaged. */
     suspend fun draw(index: Int, fitWidth: Int, zoom: Float): Bitmap? = page(index) {
@@ -105,11 +105,23 @@ class PdfEngine(val book: PdfBook, position: String?) : ReaderEngine {
 
     fun showing(page: Int) { here.value = placeAt(page.coerceIn(0, last)) }
 
-    override fun next() { if (page < last) requests.tryEmit(page + 1 to true) }
-    override fun previous() { if (page > 0) requests.tryEmit(page - 1 to true) }
+    /** Where a turn still under way is going, so quick turns add up. */
+    private var aim: Int? = null
+
+    override fun next() = turn(1)
+    override fun previous() = turn(-1)
+
+    private fun turn(by: Int) {
+        val to = ((aim ?: page) + by).takeIf { it in 0..last } ?: return
+        aim = to
+        requests.tryEmit(to to true)
+    }
+
+    fun arrived(page: Int) { if (aim == page) aim = null }
 
     override fun goTo(position: String): Boolean {
         val to = position.toIntOrNull()?.takeIf { it in 0..last } ?: return false
+        aim = null
         return requests.tryEmit(to to false)
     }
 

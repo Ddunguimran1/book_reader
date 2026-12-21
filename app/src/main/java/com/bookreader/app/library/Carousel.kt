@@ -62,13 +62,16 @@ private val SPACING = 226.dp
 private val STAGE = 480.dp
 private const val COLUMNS = 24
 
-/** Recent books on a curved wall. Drag to browse, tap the middle one to open it. */
+/**
+ * Recent books on a curved wall. Drag to browse, tap the middle one to open it.
+ * Reports books by id, never by place, because the order can change while the row is still moving.
+ */
 @Composable
 fun Carousel(
     books: List<CarouselBook>,
     selected: Int,
-    onSelect: (Int) -> Unit,
-    onOpen: (Int) -> Unit,
+    onSelect: (Long) -> Unit,
+    onOpen: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (books.isEmpty()) return
@@ -99,7 +102,7 @@ fun Carousel(
     }
 
     LaunchedEffect(position) {
-        snapshotFlow { indexAt(if (dragging) position.value else heading, count) }.distinctUntilChanged().collect { select(it) }
+        snapshotFlow { indexAt(if (dragging) position.value else heading, count) }.distinctUntilChanged().collect { select(shelf[it]) }
     }
     LaunchedEffect(selected, position) {
         val away = offsetOf(selected.coerceIn(0, count - 1), heading, count)
@@ -117,7 +120,7 @@ fun Carousel(
         modifier.fillMaxSize().testTag("carousel")
             .semantics {
                 contentDescription = spoken
-                onClick(openLabel) { open(indexAt(heading, count)); true }
+                onClick(openLabel) { open(shelf[indexAt(heading, count)]); true }
                 customActions = listOf(
                     CustomAccessibilityAction(nextLabel) { step(1); true },
                     CustomAccessibilityAction(previousLabel) { step(-1); true },
@@ -153,7 +156,7 @@ fun Carousel(
                     val hit = (0 until count).firstOrNull { abs(offsetOf(it, position.value, count) - away) < COVER_WIDTH / SPACING / 2 }
                     if (hit != null) {
                         val offset = offsetOf(hit, position.value, count)
-                        if (abs(offset) < 0.5f) open(hit) else scope.launch { glide(round(position.value + offset)) }
+                        if (abs(offset) < 0.5f) open(shelf[hit]) else scope.launch { glide(round(position.value + offset)) }
                     }
                 }
             }

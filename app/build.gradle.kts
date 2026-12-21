@@ -15,6 +15,7 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -23,19 +24,18 @@ android {
         isCoreLibraryDesugaringEnabled = true
     }
     buildTypes {
+        // Beside the real app, with its own library, so tests can never harm a reader's books.
+        debug { applicationIdSuffix = ".debug" }
         release {
             // shortcut: signed with this computer's debug key so it can be installed for testing; make a real key before publishing
             signingConfig = signingConfigs.getByName("debug")
         }
     }
-    testOptions {
-        unitTests {
-            isIncludeAndroidResources = true
-            all { it.maxHeapSize = "2g" }
-        }
-    }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
 }
+
+// Test names with spaces need Android 11 or later; the app itself still supports Android 8.
+androidComponents { beforeVariants(selector().withBuildType("debug")) { it.minSdk = 30 } }
 
 room3 { schemaDirectory("$projectDir/schemas") }
 
@@ -62,7 +62,7 @@ dependencies {
     implementation(libs.serialization)
     debugImplementation(libs.compose.test.manifest)
     testImplementation(libs.junit)
-    testImplementation(libs.robolectric)
-    testImplementation(libs.coroutines.test)
-    testImplementation(libs.compose.test)
+    androidTestImplementation(libs.compose.test)
+    androidTestImplementation(libs.test.runner)
+    androidTestImplementation(libs.test.junit)
 }

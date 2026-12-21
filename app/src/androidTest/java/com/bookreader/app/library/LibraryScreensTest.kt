@@ -1,6 +1,5 @@
 package com.bookreader.app.library
 
-import android.app.Application
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,13 +32,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
+import androidx.test.ext.junit.runners.AndroidJUnit4
 
-@RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, qualifiers = "w390dp-h844dp-xhdpi")
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@RunWith(AndroidJUnit4::class)
 class LibraryScreensTest {
     @get:Rule
     val compose = createComposeRule()
@@ -74,7 +69,8 @@ class LibraryScreensTest {
         assertEquals(listOf("Next book", "Previous book"), actions.map { it.label })
         compose.runOnUiThread { actions[1].action() }
         compose.waitUntil(5000) { runCatching { compose.onNodeWithContentDescription("Dracula, 0% read, 3 of 3").assertIsDisplayed() }.isSuccess }
-        compose.runOnUiThread { compose.onNodeWithTag("carousel").fetchSemanticsNode().config[SemanticsActions.OnClick].action!!() }
+        val open = compose.onNodeWithTag("carousel").fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        compose.runOnUiThread { open() }
         assertEquals("Dracula", opened?.title)
     }
 
@@ -108,7 +104,7 @@ class LibraryScreensTest {
     }
 
     @Test
-    fun `the carousel leads with what is being read, then new books, then finished ones`() {
+    fun `the carousel leads with what is being read then new books then finished ones`() {
         val shelf = listOf(book(1, "older", 0.2), book(2, "done", 1.0), book(3, "now", 0.5)) + (4L..60L).map { book(it, "new").copy(openedAt = null) }
         val order = shelf.forCarousel().map { it.title }
         assertEquals(listOf("now", "older", "new"), order.take(3))
@@ -119,8 +115,10 @@ class LibraryScreensTest {
     fun `opening another book brings it to the front`() {
         var books by mutableStateOf(listOf(book(2, "Emma", 0.3), book(1, "Walden", 0.1)))
         show { LibraryScreen(books, 2, {}, {}, {}, {}, {}) }
-        compose.onNodeWithText("Emma").assertExists()
+        compose.waitUntil(5000) { runCatching { compose.onNodeWithTag("carousel").assertIsDisplayed() }.isSuccess }
         compose.runOnUiThread { books = listOf(books[1].copy(openedAt = 9), books[0]) }
+        compose.waitUntil(5000) { runCatching { compose.onNodeWithContentDescription("Walden, 10% read, 1 of 2").assertIsDisplayed() }.isSuccess }
+        compose.mainClock.advanceTimeBy(2000)
         compose.onNodeWithText("Walden").assertExists()
     }
 

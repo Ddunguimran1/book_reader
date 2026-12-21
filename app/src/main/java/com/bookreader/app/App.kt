@@ -2,6 +2,9 @@ package com.bookreader.app
 
 import android.app.Application
 import android.content.Context
+import android.util.Log
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStore
 import com.bookreader.app.data.BookDatabase
 import com.bookreader.app.data.Settings
@@ -9,17 +12,18 @@ import com.bookreader.app.importing.BookInspector
 import com.bookreader.app.importing.Importer
 import com.bookreader.app.importing.PickedFolders
 import com.bookreader.app.ui.Palette
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-private val Context.settingsStore by preferencesDataStore("settings")
+private val Context.settingsStore by preferencesDataStore("settings", ReplaceFileCorruptionHandler { emptyPreferences() })
 
 class App : Application() {
     /** Work that must finish even when its window closes: imports and saving the reading position. */
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> Log.e("BookReader", "Background work failed", e) })
     val settings by lazy { Settings(settingsStore) }
     val inspector by lazy { BookInspector(this) }
     val books by lazy { BookDatabase.open(this).books() }

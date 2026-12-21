@@ -87,7 +87,7 @@ fun AllBooksScreen(books: List<Book>, sort: BookSort, onSort: (BookSort) -> Unit
     ) {
         items(sorted, key = { it.id }) { book ->
             val words = book.progressWords()
-            Column(Modifier.clickable(role = Role.Button) { onBook(book) }.semantics(mergeDescendants = true) { contentDescription = "${book.title}, ${book.author.orEmpty()}" }) {
+            Column(Modifier.clickable(role = Role.Button) { onBook(book) }.semantics(mergeDescendants = true) { contentDescription = listOfNotNull(book.title, book.author, words).joinToString() }) {
                 Cover(book, Modifier.fillMaxWidth())
                 Text(words, Modifier.padding(top = 7.dp), style = Type.tiny, color = Palette.quiet)
             }

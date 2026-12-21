@@ -1,6 +1,5 @@
 package com.bookreader.app.reader
 
-import android.app.Application
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -8,7 +7,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import com.bookreader.app.data.BookDatabase
 import com.bookreader.app.data.Settings
 import com.bookreader.app.data.aBook
 import com.bookreader.app.ui.BookReaderTheme
@@ -23,19 +21,18 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
-import org.robolectric.annotation.Config
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.bookreader.app.freshDatabase
+import com.bookreader.app.testApp
 import java.io.File
 
-@RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class, qualifiers = "w390dp-h844dp-xhdpi")
+@RunWith(AndroidJUnit4::class)
 class ReaderPanelsTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val app = RuntimeEnvironment.getApplication()
-    private val db = BookDatabase.open(app)
+    private val app = testApp
+    private val db = freshDatabase()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val settings = Settings(PreferenceDataStoreFactory.create(scope = scope) { File(app.filesDir, "p${System.nanoTime()}.preferences_pb") })
     private val engine = FakeEngine()

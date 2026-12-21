@@ -22,9 +22,11 @@ import com.bookreader.app.app
 import com.bookreader.app.data.BookFormat
 import com.bookreader.app.ui.BookReaderTheme
 import com.bookreader.app.ui.Palette
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.navigator.input.InputListener
@@ -41,10 +43,10 @@ class ReaderActivity : AppCompatActivity(), EpubNavigatorFragment.Listener, Epub
                 ReaderViewModel(
                     intent.getLongExtra(BOOK, 0), app.books, app.settings,
                     open = { book ->
-                        when (book.format) {
+                        withContext(Dispatchers.IO) { when (book.format) {
                             BookFormat.EPUB -> app.inspector.open(book.uri.toUri())?.let { EpubBook.of(it) }
                             BookFormat.PDF -> contentResolver.openFileDescriptor(book.uri.toUri(), "r")?.let(::PdfBook)
-                        }
+                        } }
                     },
                     saveScope = app.scope,
                 )
@@ -54,6 +56,7 @@ class ReaderActivity : AppCompatActivity(), EpubNavigatorFragment.Listener, Epub
 
     private val atEnd = MutableStateFlow(false)
     private var attached: EpubNavigatorFragment? = null
+    val pageShown = MutableStateFlow(false)
     val leaving = MutableStateFlow<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -101,7 +104,11 @@ class ReaderActivity : AppCompatActivity(), EpubNavigatorFragment.Listener, Epub
         atEnd.value = pageIndex >= totalPages - 1 && locator.href.toString() == book.publication.readingOrder.last().url().toString()
     }
 
-    override fun onExternalLinkActivated(url: AbsoluteUrl) { leaving.value = url.toString() }
+    override fun onPageLoaded() { pageShown.value = true }
+
+    override fun onExternalLinkActivated(url: AbsoluteUrl) {
+        if (url.scheme.value.lowercase() in setOf("http", "https", "mailto")) leaving.value = url.toString()
+    }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean = turnsPage(event) || super.dispatchKeyEvent(event)
 

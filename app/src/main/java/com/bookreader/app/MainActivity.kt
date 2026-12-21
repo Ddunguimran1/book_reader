@@ -3,6 +3,8 @@ package com.bookreader.app
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Looper
+import android.webkit.WebView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -61,19 +63,18 @@ import com.bookreader.app.ui.Type
 import com.bookreader.app.you.GeneralLookScreen
 import com.bookreader.app.you.LicencesScreen
 import com.bookreader.app.you.YouScreen
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 private const val CAROUSEL_BOOKS = 7
 private val BOOK_FILES = arrayOf("application/epub+zip", "application/pdf", "application/octet-stream")
 
 class MainActivity : AppCompatActivity() {
-    /** Null until something was added in this window, then whether folders are still being checked. */
-    private val looking = MutableStateFlow<Boolean?>(null)
-
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // The first page of the first book waits for Android's page engine, so start it while nothing else is happening.
+        Looper.myQueue().addIdleHandler { runCatching { WebView(applicationContext).destroy() }; false }
         setContent {
             BookReaderTheme {
                 val books by app.books.all().collectAsStateWithLifecycle(null)
@@ -94,17 +95,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        app.scope.launch { app.importer.checkFolders() }
+        app.scope.launch { app.importer.checkFolders(show = false) }
     }
 
-    private fun adding(job: suspend () -> Unit) {
-        looking.value = true
-        app.scope.launch {
-            try { job() } finally { looking.value = false }
-        }
-    }
+    private fun adding(job: suspend () -> Unit) { app.scope.launch(start = CoroutineStart.UNDISPATCHED) { app.importer.adding(job) } }
 
-    private fun change(change: (AppSettings) -> AppSettings) { app.scope.launch { app.settings.update(change) } }
+    private fun change(change: (AppSettings) -> AppSettings) { app.scope.launch(start = CoroutineStart.UNDISPATCHED) { app.settings.update(change) } }
 
     @Composable
     private fun Windows(books: List<Book>, settings: AppSettings) {
@@ -129,7 +125,7 @@ class MainActivity : AppCompatActivity() {
         val chooseFiles = { files.launch(BOOK_FILES) }
         val read = { book: Book -> startActivity(ReaderActivity.intent(this, book.id)) }
         val details = { book: Book -> nav.navigate("book/${book.id}") }
-        val add = { looking.value = null; nav.navigate("add") }
+        val add = { app.importer.startAfresh(); nav.navigate("add") }
         val search = { nav.navigate("search") }
         val route = nav.currentBackStackEntryAsState().value?.destination?.route
 
@@ -151,7 +147,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 composable("add") {
                     val items by app.importer.items.collectAsStateWithLifecycle()
-                    val busy by looking.collectAsStateWithLifecycle()
+                    val busy by app.importer.looking.collectAsStateWithLifecycle()
                     AddBooksScreen(items, busy, chooseFolder, chooseFiles, { nav.popBackStack("library", false) }) { nav.popBackStack() }
                 }
                 composable("you") { YouScreen(settings, ::change, { nav.navigate("look") }) { nav.navigate("licences") } }

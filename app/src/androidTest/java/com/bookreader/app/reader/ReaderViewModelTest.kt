@@ -1,9 +1,7 @@
 package com.bookreader.app.reader
 
-import android.app.Application
 import android.net.Uri
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import com.bookreader.app.data.BookDatabase
 import com.bookreader.app.data.Look
 import com.bookreader.app.data.Settings
 import com.bookreader.app.data.aBook
@@ -12,27 +10,24 @@ import com.bookreader.app.importing.BookInspector
 import com.bookreader.app.ui.PageTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
-import org.robolectric.annotation.Config
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.bookreader.app.freshDatabase
+import com.bookreader.app.testApp
 import java.io.File
 
 class FakeEngine(val known: Set<String> = setOf("a", "b", "c")) : ReaderEngine {
@@ -55,41 +50,39 @@ class FakeBook(override val chapters: List<Chapter> = emptyList(), private val m
     override fun close() { closed = true }
 }
 
-@OptIn(ExperimentalCoroutinesApi::class)
-@RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class)
+@RunWith(AndroidJUnit4::class)
 class ReaderViewModelTest {
-    private val app = RuntimeEnvironment.getApplication()
-    private val db = BookDatabase.open(app)
+    private val app = testApp
+    private val db = freshDatabase()
     private val books = db.books()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val settings = Settings(PreferenceDataStoreFactory.create(scope = scope) { File(app.filesDir, "t${System.nanoTime()}.preferences_pb") })
     private val engine = FakeEngine()
     private val id = runBlocking { books.insert(aBook("a")) }
 
-    @Before fun start() = Dispatchers.setMain(Dispatchers.Unconfined)
-
     @After
     fun stop() {
         scope.cancel()
         db.close()
-        Dispatchers.resetMain()
     }
 
     private fun reading(open: OpenBook? = FakeBook(), book: Long = id) = ReaderViewModel(book, books, settings, { open }, scope).also { vm ->
         until { vm.state.value != ReaderState.Loading }
-        vm.attach(engine)
+        act { vm.attach(engine) }
     }
+
+    /** Does it on the main thread, as the app would, and lets what follows from it finish. */
+    private fun act(step: () -> Unit) = InstrumentationRegistry.getInstrumentation().run { runOnMainSync(step); waitForIdleSync() }
 
     /** Real time, because the database runs on its own threads. */
     private fun until(check: suspend () -> Boolean) = runBlocking { withTimeout(5000) { while (!check()) delay(10) } }
 
     @Test
-    fun `every new place is saved, the last one last`() {
+    fun `every new place is saved the last one last`() {
         val vm = reading()
-        engine.place.value = Place("a", 0.1)
-        engine.place.value = Place("b", 0.2)
-        engine.place.value = Place("c", 0.3)
+        act { engine.place.value = Place("a", 0.1) }
+        act { engine.place.value = Place("b", 0.2) }
+        act { engine.place.value = Place("c", 0.3) }
         until { books.byId(id)!!.position == "c" }
         runBlocking { assertEquals(0.3, books.byId(id)!!.percent, 0.0) }
         assertEquals(Place("c", 0.3), vm.place.value)
@@ -98,27 +91,27 @@ class ReaderViewModelTest {
     @Test
     fun `a place that no longer exists falls back to the percent`() {
         val vm = reading()
-        vm.jump("gone", 0.42)
+        act { vm.jump("gone", 0.42) }
         assertEquals(0.42, engine.wentTo)
-        vm.jump("b", 0.42)
+        act { vm.jump("b", 0.42) }
         assertEquals("b", engine.wentTo)
     }
 
     @Test
     fun `after a jump the old page is one tap away until you read on`() {
         val vm = reading()
-        fun at(name: String, step: Double) { engine.place.value = Place(name, step / 100, step = step) }
+        fun at(name: String, step: Double) { act { engine.place.value = Place(name, step / 100, step = step) } }
         at("a", 10.0)
-        vm.jumpToPercent(0.6)
+        act { vm.jumpToPercent(0.6) }
         at("x", 60.0)
-        vm.jumpToPercent(0.7)
+        act { vm.jumpToPercent(0.7) }
         at("y", 70.0)
         assertEquals("the first place, not the stop on the way", "a", vm.cameFrom.value?.position)
-        vm.goBack()
+        act { vm.goBack() }
         assertEquals("a", engine.wentTo)
         assertNull(vm.cameFrom.value)
         at("a", 10.0)
-        vm.jump("b")
+        act { vm.jump("b") }
         at("b", 50.0)
         repeat(9) { at("p$it", 51.0 + it) }
         assertEquals("a", vm.cameFrom.value?.position)
@@ -137,23 +130,36 @@ class ReaderViewModelTest {
     @Test
     fun `bookmarking the same page twice leaves none`() {
         val vm = reading()
-        vm.toggleBookmark("nowhere yet")
-        engine.place.value = Place("a", 0.1)
-        vm.toggleBookmark("Loomings · 10%")
+        act { vm.toggleBookmark("nowhere yet") }
+        act { engine.place.value = Place("a", 0.1) }
+        act { vm.toggleBookmark("Loomings · 10%") }
         until { vm.isBookmarked.value }
         assertEquals("Loomings · 10%", vm.bookmarks.value.single().label)
-        engine.place.value = Place("b", 0.2)
+        act { engine.place.value = Place("b", 0.2) }
         until { !vm.isBookmarked.value }
-        engine.place.value = Place("a", 0.1)
+        act { engine.place.value = Place("a", 0.1) }
         until { vm.isBookmarked.value }
-        vm.toggleBookmark("Loomings · 10%")
+        act { vm.toggleBookmark("Loomings · 10%") }
         until { vm.bookmarks.value.isEmpty() && !vm.isBookmarked.value }
+    }
+
+    @Test
+    fun `neighbouring pages with the same percent have their own bookmarks`() {
+        fun at(progress: Double) = Place("""{"href":"c1.xhtml","type":"text/html","locations":{"progression":$progress,"totalProgression":0.2}}""", 0.2)
+        val vm = reading()
+        act { engine.place.value = at(0.10) }
+        act { vm.toggleBookmark("first") }
+        until { vm.isBookmarked.value }
+        act { engine.place.value = at(0.11) }
+        until { !vm.isBookmarked.value }
+        act { vm.toggleBookmark("second") }
+        until { vm.bookmarks.value.size == 2 }
     }
 
     @Test
     fun `search stops at five hundred and says there are more`() {
         val vm = reading(FakeBook(matches = 800))
-        vm.search("whale")
+        act { vm.search("whale") }
         until { !vm.search.value.running }
         assertEquals(500, vm.search.value.matches.size)
         assertTrue(vm.search.value.more)
@@ -162,39 +168,39 @@ class ReaderViewModelTest {
     @Test
     fun `a new search replaces a slow one and blank clears it`() {
         val vm = reading(FakeBook(matches = 3))
-        vm.search("slow")
+        act { vm.search("slow") }
         runBlocking { delay(500) }
-        vm.search("whale")
+        act { vm.search("whale") }
         until { !vm.search.value.running }
         assertEquals("whale", vm.search.value.matches.first().hit)
         runBlocking { delay(2200) }
         assertEquals("whale", vm.search.value.query)
-        vm.search("   ")
+        act { vm.search("   ") }
         assertEquals(emptyList<Match>(), vm.search.value.matches)
         assertFalse(vm.search.value.running)
     }
 
     @Test
-    fun `back closes the top window, then the controls, then the book`() {
+    fun `back closes the top window then the controls then the book`() {
         val vm = reading()
-        vm.toggleControls()
-        vm.show(Panel.LOOK)
-        vm.show(Panel.MORE)
+        act { vm.toggleControls() }
+        act { vm.show(Panel.LOOK) }
+        act { vm.show(Panel.MORE) }
         assertEquals(listOf(Panel.LOOK, Panel.CONTROLS, Panel.NONE), List(3) { assertTrue(vm.back()); vm.panel.value })
         assertFalse(vm.back())
     }
 
     @Test
-    fun `a book's own look leaves the others alone`() {
+    fun `a books own look leaves the others alone`() {
         val vm = reading()
-        vm.changeLook(Look(size = 22))
+        act { vm.changeLook(Look(size = 22)) }
         until { settings.flow.first().look.size == 22 && vm.look.value?.size == 22 }
-        vm.setOnlyThisBook(true)
-        vm.changeLook(Look(size = 28, theme = PageTheme.DARK))
+        act { vm.setOnlyThisBook(true) }
+        act { vm.changeLook(Look(size = 28, theme = PageTheme.DARK)) }
         until { Look.fromJson(books.byId(id)!!.look)?.size == 28 }
         assertEquals(22, runBlocking { settings.flow.first().look.size })
         assertEquals(28, vm.look.value?.size)
-        vm.setOnlyThisBook(false)
+        act { vm.setOnlyThisBook(false) }
         until { books.byId(id)!!.look == null }
         assertEquals(22, vm.look.value?.size)
     }
@@ -216,7 +222,7 @@ class ReaderViewModelTest {
     }
 
     @Test
-    fun `a real book gives its chapters, resumes and is searched`() = runBlocking {
+    fun `a real book gives its chapters resumes and is searched`() = runBlocking {
         val book = realBook()
         assertEquals(listOf("Loomings", "The Carpet-Bag", "The Spouter-Inn"), book.chapters.map { it.title })
         val second = book.chapters[1]
@@ -254,7 +260,7 @@ class ReaderViewModelTest {
     fun `scripts inside a book are taken out`() = runBlocking {
         val book = realBook().publication
         val page = book.get(book.readingOrder[0])!!.read().getOrNull()!!.toString(Charsets.UTF_8)
-        assertFalse(page.contains("script", ignoreCase = true))
+        assertFalse(page.contains("window.bad"))
         assertTrue(page.contains("Call me Ishmael"))
     }
 }

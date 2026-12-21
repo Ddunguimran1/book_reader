@@ -81,8 +81,8 @@ fun LibraryScreen(
 
         Carousel(
             shelf, shelf.indexOfFirst { it.id == book.id }.coerceAtLeast(0),
-            onSelect = { shelf.getOrNull(it)?.let { picked -> chosen = picked.id } },
-            onOpen = { at -> recent.firstOrNull { it.id == shelf.getOrNull(at)?.id }?.let { if (it.missing) onDetails(it) else onRead(it) } },
+            onSelect = { chosen = it },
+            onOpen = { id -> recent.firstOrNull { it.id == id }?.let { if (it.missing) onDetails(it) else onRead(it) } },
             modifier = Modifier.fillMaxWidth().height((room - 52.dp - words).coerceAtLeast(240.dp)),
         )
 

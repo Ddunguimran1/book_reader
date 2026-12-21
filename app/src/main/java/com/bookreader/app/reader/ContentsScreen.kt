@@ -45,9 +45,10 @@ import com.bookreader.app.ui.Palette
 import com.bookreader.app.ui.SearchField
 import com.bookreader.app.ui.SegmentedChoice
 import com.bookreader.app.ui.Type
+import com.bookreader.app.ui.keepTouches
 
 @Composable
-fun ContentsScreen(vm: ReaderViewModel, book: OpenBook) = Column(Modifier.fillMaxSize().background(Palette.bg).safeDrawingPadding()) {
+fun ContentsScreen(vm: ReaderViewModel, book: OpenBook) = Column(Modifier.fillMaxSize().keepTouches().background(Palette.bg).safeDrawingPadding()) {
     val place by vm.place.collectAsStateWithLifecycle()
     val bookmarks by vm.bookmarks.collectAsStateWithLifecycle()
     var marks by remember { mutableStateOf(book.chapters.isEmpty()) }
@@ -88,7 +89,7 @@ fun ContentsScreen(vm: ReaderViewModel, book: OpenBook) = Column(Modifier.fillMa
 }
 
 @Composable
-fun BookSearchScreen(vm: ReaderViewModel) = Column(Modifier.fillMaxSize().background(Palette.bg).safeDrawingPadding()) {
+fun BookSearchScreen(vm: ReaderViewModel) = Column(Modifier.fillMaxSize().keepTouches().background(Palette.bg).safeDrawingPadding()) {
     val search by vm.search.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf(search.query) }
     val focus = remember { FocusRequester() }

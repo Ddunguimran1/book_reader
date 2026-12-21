@@ -9,6 +9,7 @@ import com.bookreader.app.data.Bookmark
 import com.bookreader.app.data.Look
 import com.bookreader.app.data.Settings
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -114,6 +115,9 @@ class ReaderViewModel(
         unsaved.trySend(to)
     }
 
+    /** Finishes even if the book is closed at once. Started in place, so quick changes stay in order. */
+    private fun keep(job: suspend () -> Unit) { saveScope.launch(start = CoroutineStart.UNDISPATCHED) { job() } }
+
     fun show(panel: Panel) { shown.value = panel }
 
     fun toggleControls() { shown.update { if (it == Panel.NONE) Panel.CONTROLS else Panel.NONE } }
@@ -157,13 +161,13 @@ class ReaderViewModel(
     fun toggleBookmark(label: String) {
         val at = current.value ?: return
         val here = bookmarks.value.filter { it.isAt(at) }
-        viewModelScope.launch {
+        keep {
             if (here.isEmpty()) books.insert(Bookmark(bookId = bookId, position = at.position, percent = at.percent, label = label, createdAt = now()))
             else here.forEach { books.deleteBookmark(it.id) }
         }
     }
 
-    fun deleteBookmark(bookmark: Bookmark) { viewModelScope.launch { books.deleteBookmark(bookmark.id) } }
+    fun deleteBookmark(bookmark: Bookmark) = keep { books.deleteBookmark(bookmark.id) }
 
     private var searchJob: Job? = null
 
@@ -192,9 +196,9 @@ class ReaderViewModel(
     fun changeLook(to: Look) {
         if (ownLook.value != null) {
             ownLook.value = to
-            viewModelScope.launch { books.saveLook(bookId, to.toJson()) }
+            keep { books.saveLook(bookId, to.toJson()) }
         } else {
-            viewModelScope.launch { settings.update { it.copy(look = to) } }
+            keep { settings.update { it.copy(look = to) } }
         }
     }
 
@@ -207,7 +211,7 @@ class ReaderViewModel(
     fun setOnlyThisBook(on: Boolean) {
         val own = if (on) look.value ?: Look() else null
         ownLook.value = own
-        viewModelScope.launch { books.saveLook(bookId, own?.toJson()) }
+        keep { books.saveLook(bookId, own?.toJson()) }
     }
 
     override fun onCleared() {
@@ -216,5 +220,9 @@ class ReaderViewModel(
     }
 }
 
-/** The same page may be reported a hair differently after the text is resized. */
-private fun Bookmark.isAt(place: Place) = position == place.position || abs(percent - place.percent) < 1e-6
+/** The percent moves only every few pages, so it cannot tell neighbours apart; the place inside the part can. */
+private fun Bookmark.isAt(place: Place): Boolean {
+    if (position == place.position) return true
+    val (a, b) = (parseLocator(position) ?: return false) to (parseLocator(place.position) ?: return false)
+    return a.href == b.href && abs((a.locations.progression ?: 0.0) - (b.locations.progression ?: 0.0)) < 1e-5
+}

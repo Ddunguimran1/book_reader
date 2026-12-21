@@ -1,7 +1,7 @@
 package com.bookreader.app.data
 
-import android.app.Application
-import org.robolectric.RuntimeEnvironment
+import com.bookreader.app.freshDatabase
+import com.bookreader.app.testApp
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -9,18 +9,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
+import androidx.test.ext.junit.runners.AndroidJUnit4
 
 fun aBook(name: String, addedAt: Long = 1, openedAt: Long? = null, removed: Boolean = false, uri: String = "file:///$name", ownCopy: Boolean = true) = Book(
     title = name, author = "Someone", format = BookFormat.EPUB, uri = uri, ownCopy = ownCopy,
     fingerprint = "print-$name", size = 10, addedAt = addedAt, openedAt = openedAt, removed = removed,
 )
 
-@RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class)
+@RunWith(AndroidJUnit4::class)
 class DatabaseTest {
-    private val db = BookDatabase.open(RuntimeEnvironment.getApplication())
+    private val db = freshDatabase()
     private val books = db.books()
 
     @After

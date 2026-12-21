@@ -1,6 +1,5 @@
 package com.bookreader.app.importing
 
-import android.app.Application
 import android.net.Uri
 import com.bookreader.app.epub
 import com.bookreader.app.library.generatedCover
@@ -8,18 +7,18 @@ import com.bookreader.app.zipOf
 import com.bookreader.app.data.BookFormat
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
-import org.robolectric.annotation.Config
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.bookreader.app.testApp
 import java.io.File
 import kotlin.random.Random
 
-@RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class)
+@RunWith(AndroidJUnit4::class)
 class BookInspectorTest {
-    private val app = RuntimeEnvironment.getApplication()
+    private val app = testApp
 
     private fun inspect(name: String, bytes: ByteArray) = runBlocking {
         val file = File(app.cacheDir, "looking.part").apply { writeBytes(bytes) }
@@ -55,6 +54,36 @@ class BookInspectorTest {
             ),
         )
         assertEquals(Inspection.Skip(SkipReason.PROTECTED), inspect("a.epub", locked))
+    }
+
+    @Test
+    fun `nothing written in a page may run`() {
+        fun cleaned(page: String, charset: java.nio.charset.Charset = Charsets.UTF_8) = withoutScripts(page.toByteArray(charset)).toString(charset)
+        for (head in listOf("<head>", "<HEAD class='x'>", "<h:head>")) {
+            val page = cleaned("<html>$head<svg:script>bad()</svg:script></head><body>caf\u00e9</body></html>")
+            assertTrue(page, page.contains("$head<meta http-equiv=\"Content-Security-Policy\""))
+            assertFalse(page.contains("bad()"))
+            assertTrue(page.contains("caf\u00e9"))
+        }
+        val joined = cleaned("<html><head></head><body><scr<script></script>ipt src='own.js'></script ><script>bad()</script x></body></html>")
+        assertFalse(joined, joined.contains("<script") || joined.contains("bad()"))
+        assertTrue(cleaned("<html><head></head><body>x</body></html>", Charsets.UTF_16).contains("Content-Security-Policy"))
+        val picture = cleaned("""<svg/onload="bad()" width="5"><script>bad()</script><text>on = fine</text></svg>""")
+        assertFalse(picture, picture.contains("bad()"))
+        assertTrue(picture.contains("on = fine") && picture.contains("width=\"5\""))
+    }
+
+    @Test
+    fun `a pdf with pages is read and a broken one refused`() {
+        val pdf = java.io.ByteArrayOutputStream().also { out ->
+            android.graphics.pdf.PdfDocument().run {
+                finishPage(startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(300, 14400, 1).create()))
+                writeTo(out)
+                close()
+            }
+        }.toByteArray()
+        assertEquals("Plan", (inspect("Plan.pdf", pdf) as Inspection.Ok).title)
+        assertEquals(Inspection.Skip(SkipReason.DAMAGED), inspect("a.pdf", "%PDF-1.4 nothing".toByteArray()))
     }
 
     @Test

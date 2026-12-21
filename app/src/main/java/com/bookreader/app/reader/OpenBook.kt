@@ -38,8 +38,8 @@ class EpubBook private constructor(val publication: Publication, val stretches: 
     fun chapterAt(part: String, progress: Double): Int {
         val order = stretches.keys.toList()
         val now = order.indexOf(part)
-        // A heading may sit a little way down the page, so half a step still counts as begun.
-        val reach = progress + 0.5 / stretches[part].orEmpty().size.coerceAtLeast(1)
+        // A heading may sit a little way down the page, so half a step (never more than 2%) still counts as begun.
+        val reach = progress + minOf(0.02, 0.5 / stretches[part].orEmpty().size.coerceAtLeast(1))
         return chapters.indices.lastOrNull { i ->
             val at = order.indexOf(chapters[i].part)
             at in 0..<now || (at == now && (chapters[i].start == 0.0 || chapters[i].start <= reach))

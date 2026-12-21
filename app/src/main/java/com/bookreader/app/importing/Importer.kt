@@ -3,6 +3,8 @@ package com.bookreader.app.importing
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
+import android.system.ErrnoException
+import android.system.OsConstants
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.core.net.toUri
@@ -53,6 +55,18 @@ class Importer(
     private val oneAtATime = Mutex()
     private val progress = MutableStateFlow<List<ImportItem>>(emptyList())
     val items: StateFlow<List<ImportItem>> = progress.asStateFlow()
+    private val busy = MutableStateFlow<Boolean?>(null)
+
+    /** True while adding what the reader chose, false once done, null before they chose anything. */
+    val looking: StateFlow<Boolean?> = busy.asStateFlow()
+
+    suspend fun adding(job: suspend () -> Unit) {
+        busy.value = true
+        try { job() } finally { busy.value = false }
+    }
+
+    /** Puts the last results away, unless books are still being added. */
+    fun startAfresh() { busy.compareAndSet(false, null) }
 
     /** Clears what an interrupted copy left behind. Run when the app starts. */
     suspend fun cleanUp() = work {
@@ -88,10 +102,11 @@ class Importer(
     }
 
     /** Compares the reader's folders with the library: new books, moved books, lost books. */
-    suspend fun checkFolders() = work {
+    suspend fun checkFolders(show: Boolean = true) = work {
         val everything = books.everything()
         val passedOver = books.passedOver().associateBy { it.uri }
-        progress.value = emptyList()
+        // The quiet check on opening the app must not wipe the results of what the reader just added.
+        if (show) progress.value = emptyList()
         for (folder in folders()) {
             val known = everything.filter { !it.ownCopy && it.uri.startsWith("$folder/") }
             val files = source.list(folder)
@@ -116,8 +131,8 @@ class Importer(
                 }
             }
             val first = progress.value.size
-            progress.update { it + unread.map { file -> ImportItem(file.name, ImportState.WAITING) } }
-            unread.forEachIndexed { i, file -> report(first + i, file) { addFromFolder(file, byUri[file.uri], present) } }
+            if (show) progress.update { it + unread.map { file -> ImportItem(file.name, ImportState.WAITING) } }
+            unread.forEachIndexed { i, file -> report(if (show) first + i else -1, file) { addFromFolder(file, byUri[file.uri], present) } }
             lost.forEach { book -> if (books.byId(book.id)?.uri == book.uri) books.saveMissing(book.id, true) }
         }
     }
@@ -181,8 +196,12 @@ class Importer(
             throw e
         } catch (e: Skipped) {
             e.reason
-        } catch (_: Exception) {
-            if (store.usableSpace < 2L * 1024 * 1024) SkipReason.NO_SPACE else SkipReason.UNREADABLE
+        } catch (e: Exception) {
+            // Asked of the error itself, because the half copy that filled the phone is already gone.
+            val full = generateSequence<Throwable>(e) { it.cause }.take(9).any { it is ErrnoException && it.errno == OsConstants.ENOSPC }
+            if (full) SkipReason.NO_SPACE else SkipReason.UNREADABLE
+        } catch (_: OutOfMemoryError) {
+            SkipReason.UNREADABLE
         }
         if (reason == null) set(ImportState.DONE) else set(ImportState.SKIPPED, reason)
         if (file != null && reason != null && reason != SkipReason.UNREADABLE && reason != SkipReason.NO_SPACE) {

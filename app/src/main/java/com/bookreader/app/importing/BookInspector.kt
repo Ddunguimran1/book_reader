@@ -14,7 +14,6 @@ import org.readium.r2.shared.publication.services.coverFitting
 import org.readium.r2.shared.publication.services.isRestricted
 import org.readium.r2.shared.util.ThrowableError
 import org.readium.r2.shared.util.Try
-import org.readium.r2.shared.util.Url
 import org.readium.r2.shared.util.asset.AssetRetriever
 import org.readium.r2.shared.util.format.FormatHints
 import org.readium.r2.shared.util.getOrElse
@@ -24,7 +23,6 @@ import org.readium.r2.shared.util.http.HttpRequest
 import org.readium.r2.shared.util.http.HttpStreamResponse
 import org.readium.r2.shared.util.http.HttpTry
 import org.readium.r2.shared.util.mediatype.MediaType
-import org.readium.r2.shared.util.resource.Resource
 import org.readium.r2.shared.util.resource.TransformingContainer
 import org.readium.r2.shared.util.resource.map
 import org.readium.r2.shared.util.toAbsoluteUrl
@@ -46,20 +44,28 @@ private object Offline : HttpClient {
 }
 
 private val PAGES = setOf("xhtml", "html", "htm", "xht", "xml", "svg")
-private val SCRIPT = Regex("<script\\b[^>]*?(?:/>|>.*?</script\\s*>)", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
-private val TAG = Regex("<[a-zA-Z][^>]*>")
-private val HANDLER = Regex("""\son\w+\s*=\s*("[^"]*"|'[^']*')""", RegexOption.IGNORE_CASE)
+private val HEAD = Regex("<(?:\\w+:)?head\\b[^>]*(?<!/)>", RegexOption.IGNORE_CASE)
+private val SCRIPT = Regex("<((?:\\w+:)?script)\\b[^>]*?(?:/>|>.*?</\\1\\b[^>]*>)", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+private val HANDLER = Regex("""([\s/"'])on\w+\s*=\s*("[^"]*"|'[^']*')""", RegexOption.IGNORE_CASE)
 
-/** A book is for reading: whatever it wants to run is taken out before the page is shown. */
-private fun withoutScripts(url: Url, resource: Resource): Resource {
-    if (url.extension?.value?.lowercase() !in PAGES) return resource
-    return resource.map { bytes ->
-        // One byte per letter, so every other character in the page passes through unchanged.
-        val page = bytes.toString(Charsets.ISO_8859_1)
-        // Most pages have nothing to remove, and rebuilding a long one is slow.
-        if (!page.contains("<script", ignoreCase = true) && !HANDLER.containsMatchIn(page)) return@map Try.success(bytes)
-        Try.success(page.replace(SCRIPT, "").replace(TAG) { it.value.replace(HANDLER, "") }.toByteArray(Charsets.ISO_8859_1))
-    }
+/**
+ * No script written in a page may run, only script files; the book's own are handed over empty.
+ * The rule cannot name the reading engine's address, because browsers refuse one with an underscore.
+ */
+private const val RULE = """<meta http-equiv="Content-Security-Policy" content="script-src https:; object-src 'none'; frame-src 'none'"/>"""
+
+/** A book is for reading: whatever it wants to run is switched off before the page is shown. */
+internal fun withoutScripts(bytes: ByteArray): ByteArray {
+    val wide = bytes.size > 1 && (bytes[0].toInt() and 0xFF to (bytes[1].toInt() and 0xFF)) in setOf(0xFE to 0xFF, 0xFF to 0xFE)
+    // Otherwise one byte per letter, so every other character in the page passes through unchanged.
+    val charset = if (wide) Charsets.UTF_16 else Charsets.ISO_8859_1
+    var page = bytes.toString(charset)
+    // Again until nothing is left, because taking one out can join the halves of another.
+    while (page.contains("script", ignoreCase = true)) page = page.replace(SCRIPT, "").also { if (it == page) break }
+    val head = HEAD.find(page)
+    // A picture used as a page has no head to carry the rule, so its handlers are cut out instead.
+    page = if (head != null) page.replaceRange(head.range.last + 1, head.range.last + 1, RULE) else page.replace(HANDLER, "$1")
+    return page.toByteArray(charset)
 }
 
 private const val COVER_WIDTH = 400
@@ -90,7 +96,19 @@ class BookInspector(private val context: Context) {
     suspend fun open(uri: Uri): Publication? = withContext(Dispatchers.IO) {
         val url = uri.toAbsoluteUrl() ?: return@withContext null
         val asset = assets.retrieve(url, FormatHints(mediaType = MediaType.EPUB)).getOrElse { return@withContext null }
-        val publication = opener.open(asset, allowUserInteraction = false, onCreatePublication = { container = TransformingContainer(container, ::withoutScripts) }).getOrElse { asset.close(); return@withContext null }
+        val publication = opener.open(asset, allowUserInteraction = false, onCreatePublication = {
+            val files = manifest.readingOrder + manifest.resources
+            val pages = files.filter { it.mediaType?.isHtml == true }.mapTo(HashSet()) { it.url().toString() }
+            val scripts = files.filter { it.mediaType?.subtype?.contains("script") == true }.mapTo(HashSet()) { it.url().toString() }
+            container = TransformingContainer(container) { url, file ->
+                val kind = url.extension?.value?.lowercase()
+                when {
+                    url.toString() in scripts || kind == "js" || kind == "mjs" -> file.map { Try.success(ByteArray(0)) }
+                    url.toString() in pages || kind in PAGES -> file.map { Try.success(withoutScripts(it)) }
+                    else -> file
+                }
+            }
+        }).getOrElse { asset.close(); return@withContext null }
         publication.takeIf { it.conformsTo(Publication.Profile.EPUB) && it.readingOrder.isNotEmpty() } ?: run { publication.close(); null }
     }
 
@@ -122,7 +140,8 @@ class BookInspector(private val context: Context) {
         }
         return renderer.use {
             if (it.pageCount == 0) return Inspection.Skip(SkipReason.DAMAGED)
-            val cover = it.openPage(0).use { page ->
+            val first = try { it.openPage(0) } catch (_: IllegalStateException) { return Inspection.Skip(SkipReason.DAMAGED) }
+            val cover = first.use { page ->
                 val scale = minOf(COVER_WIDTH / page.width.toFloat(), COVER_HEIGHT / page.height.toFloat())
                 Bitmap.createBitmap((page.width * scale).toInt().coerceAtLeast(1), (page.height * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
                     .also { bitmap ->

@@ -1,9 +1,7 @@
 package com.bookreader.app.importing
 
-import android.app.Application
 import android.net.Uri
 import com.bookreader.app.data.Book
-import com.bookreader.app.data.BookDatabase
 import com.bookreader.app.data.BookFormat
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -15,19 +13,18 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
-import org.robolectric.annotation.Config
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.bookreader.app.freshDatabase
+import com.bookreader.app.testApp
 import java.io.File
 
-@RunWith(RobolectricTestRunner::class)
-@Config(application = Application::class)
+@RunWith(AndroidJUnit4::class)
 class ImporterTest {
     @get:Rule
     val temporary = TemporaryFolder()
 
-    private val app = RuntimeEnvironment.getApplication()
-    private val db = BookDatabase.open(app)
+    private val app = testApp
+    private val db = freshDatabase()
     private val books = db.books()
     private val store = File(app.filesDir, "books")
     private val shelf by lazy { temporary.newFolder("shelf") }
@@ -187,6 +184,16 @@ class ImporterTest {
         runBlocking { importer.cleanUp() }
         assertEquals(listOf("a"), titles())
         assertEquals(listOf(File(Uri.parse(library().single().uri).path!!)), store.listFiles()!!.toList())
+    }
+
+    @Test
+    fun `the quiet check adds books but keeps the results on screen`() {
+        add(file("a.epub", "one"), file("b.epub", "bad"))
+        val shown = importer.items.value
+        file("c.epub", "three", shelf)
+        runBlocking { importer.checkFolders(show = false) }
+        assertEquals(listOf("a", "c"), titles())
+        assertEquals(shown, importer.items.value)
     }
 
     @Test
