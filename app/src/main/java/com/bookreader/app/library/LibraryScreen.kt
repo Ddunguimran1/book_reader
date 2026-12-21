@@ -1,5 +1,14 @@
 package com.bookreader.app.library
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.layout.Box
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +53,17 @@ import com.bookreader.app.ui.PrimaryButton
 import com.bookreader.app.ui.ProgressLine
 import com.bookreader.app.ui.Type
 
+/** The carousel, with every book waiting below it: swipe up to pull them in, down to put them away. */
+@Composable
+fun LibraryPages(pages: PagerState, carousel: @Composable () -> Unit, all: @Composable () -> Unit) {
+    val scope = rememberCoroutineScope()
+    BackHandler(pages.currentPage == 1) { scope.launch { pages.animateScrollToPage(0) } }
+    // A short pull is enough.
+    VerticalPager(pages, Modifier.fillMaxSize(), beyondViewportPageCount = 1, flingBehavior = PagerDefaults.flingBehavior(pages, snapPositionalThreshold = 0.15f)) {
+        if (it == 0) carousel() else all()
+    }
+}
+
 /** The Library with its carousel of recent books. */
 @Composable
 fun LibraryScreen(
@@ -87,8 +107,17 @@ fun LibraryScreen(
         )
 
         Column(Modifier.padding(horizontal = 20.dp)) {
-            if (book.author != null) Text(book.author, style = Type.small, color = Palette.quiet, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(book.title, style = Type.hero, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Box(contentAlignment = Alignment.BottomStart) {
+                // Unseen, it always holds room for an author and two lines, so the carousel stays put whatever the book is called.
+                Column(Modifier.alpha(0f).clearAndSetSemantics {}) {
+                    Text("", style = Type.small)
+                    Text("", style = Type.hero, minLines = 2)
+                }
+                Column {
+                    if (book.author != null) Text(book.author, style = Type.small, color = Palette.quiet, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(book.title, style = Type.hero, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
             Row(Modifier.padding(top = 10.dp, bottom = 14.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 ProgressLine(book.percent, Modifier.weight(1f))
                 Text(book.progressWords(), style = Type.small, color = Palette.quiet)

@@ -1,5 +1,10 @@
 package com.bookreader.app
 
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.tween
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -53,6 +58,7 @@ import com.bookreader.app.importing.FirstOpenScreen
 import com.bookreader.app.library.AllBooksScreen
 import com.bookreader.app.library.BookDetailsScreen
 import com.bookreader.app.library.LibraryScreen
+import com.bookreader.app.library.LibraryPages
 import com.bookreader.app.library.LibrarySearchScreen
 import com.bookreader.app.library.forCarousel
 import com.bookreader.app.reader.ReaderActivity
@@ -127,20 +133,24 @@ class MainActivity : AppCompatActivity() {
         val details = { book: Book -> nav.navigate("book/${book.id}") }
         val add = { app.importer.startAfresh(); nav.navigate("add") }
         val search = { nav.navigate("search") }
+        // One tap reads. A book whose file is gone goes to the page that can find it.
+        val open = { book: Book -> if (book.missing) details(book) else read(book) }
+        val pages = rememberPagerState { 2 }
+        val scope = rememberCoroutineScope()
         val route = nav.currentBackStackEntryAsState().value?.destination?.route
 
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-            NavHost(nav, "library", Modifier.weight(1f)) {
+            NavHost(nav, "library", Modifier.weight(1f), enterTransition = { fadeIn(tween(120)) }, exitTransition = { fadeOut(tween(120)) }) {
                 composable("library") {
                     val recent = remember(books) { books.forCarousel().take(CAROUSEL_BOOKS) }
+                    val all = @Composable { AllBooksScreen(books, settings.sort, { sort -> change { it.copy(sort = sort) } }, read, details, search, add) }
                     when {
                         books.isEmpty() -> FirstOpenScreen(chooseFolder, chooseFiles)
-                        settings.opensOnGrid -> AllBooksScreen(books, settings.sort, { sort -> change { it.copy(sort = sort) } }, details, search, add)
-                        else -> LibraryScreen(recent, books.size, read, details, { nav.navigate("all") }, search, add)
+                        settings.opensOnGrid -> all()
+                        else -> LibraryPages(pages, { LibraryScreen(recent, books.size, read, details, { scope.launch { pages.animateScrollToPage(1) } }, search, add) }, all)
                     }
                 }
-                composable("all") { AllBooksScreen(books, settings.sort, { sort -> change { it.copy(sort = sort) } }, details, search, add) }
-                composable("search") { LibrarySearchScreen(books, details) { nav.popBackStack() } }
+                composable("search") { LibrarySearchScreen(books, open) { nav.popBackStack() } }
                 composable("book/{id}", listOf(navArgument("id") { type = NavType.LongType })) { entry ->
                     val book = books.firstOrNull { it.id == entry.arguments?.getLong("id") }
                     if (book != null) Details(book, { read(book) }) { nav.popBackStack() }
@@ -154,8 +164,8 @@ class MainActivity : AppCompatActivity() {
                 composable("look") { GeneralLookScreen(settings, ::change) { nav.popBackStack() } }
                 composable("licences") { LicencesScreen { nav.popBackStack() } }
             }
-            if (books.isNotEmpty() && route in listOf("library", "all", "you")) {
-                Tabs(route == "you", { if (route == "you") nav.popBackStack("library", false) else if (route == "all") nav.popBackStack("library", false) }) {
+            if (books.isNotEmpty() && route in listOf("library", "you")) {
+                Tabs(route == "you", { if (route == "you") nav.popBackStack("library", false) else scope.launch { pages.animateScrollToPage(0) } }) {
                     nav.navigate("you") { popUpTo("library"); launchSingleTop = true }
                 }
             }

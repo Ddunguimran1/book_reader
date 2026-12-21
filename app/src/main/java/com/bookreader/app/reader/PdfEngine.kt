@@ -24,6 +24,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 private const val MOST_SIDE = 4096.0
+private const val STILL_TURNING_MS = 700
 private const val MOST_PIXELS = 12_000_000.0
 
 /** Size of the picture to draw for a page [fitWidth] wide on screen, kept small enough for memory. */
@@ -105,19 +106,21 @@ class PdfEngine(val book: PdfBook, position: String?) : ReaderEngine {
 
     fun showing(page: Int) { here.value = placeAt(page.coerceIn(0, last)) }
 
-    /** Where a turn still under way is going, so quick turns add up. */
+    /** Where the last turn was going, so quick turns add up even while the page is still moving. */
     private var aim: Int? = null
+    private var aimedAt = 0L
 
     override fun next() = turn(1)
     override fun previous() = turn(-1)
 
     private fun turn(by: Int) {
-        val to = ((aim ?: page) + by).takeIf { it in 0..last } ?: return
+        val now = System.nanoTime() / 1_000_000
+        val from = aim?.takeIf { now - aimedAt < STILL_TURNING_MS } ?: page
+        val to = (from + by).takeIf { it in 0..last } ?: return
         aim = to
+        aimedAt = now
         requests.tryEmit(to to true)
     }
-
-    fun arrived(page: Int) { if (aim == page) aim = null }
 
     override fun goTo(position: String): Boolean {
         val to = position.toIntOrNull()?.takeIf { it in 0..last } ?: return false

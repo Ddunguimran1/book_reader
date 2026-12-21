@@ -33,6 +33,7 @@
 
     <!-- Book details -->
     <string name="book_details">Book details</string>
+    <string name="details_of">Details of %1$s</string>
     <string name="file">File</string>
     <string name="file_missing">File not found</string>
     <string name="file_missing_detail">The file was moved or deleted, or its folder can’t be reached. Your place in the book is safe.</string>

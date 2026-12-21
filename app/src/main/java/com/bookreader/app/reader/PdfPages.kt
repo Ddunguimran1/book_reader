@@ -1,5 +1,6 @@
 package com.bookreader.app.reader
 
+import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.semantics.semantics
@@ -85,20 +86,26 @@ fun PdfPages(engine: PdfEngine, scroll: Boolean, animate: Boolean, bare: Boolean
     val scrolls by rememberUpdatedState(scroll)
     val turnsByTap by rememberUpdatedState(bare && !scroll)
 
+    /** -1 to go back, 1 to go on, 0 when a tap there does something else. */
+    fun sideTap(x: Float, width: Int) = when {
+        !turnsByTap || zoom.by > 1.01f -> 0
+        x < width * 0.3f -> -1
+        x > width * 0.7f -> 1
+        else -> 0
+    }
+
     LaunchedEffect(scroll, animate) {
         // Switching between turning and scrolling keeps the page.
         if (scroll) list.scrollToItem(engine.page) else pager.scrollToPage(engine.page)
         // Latest, because a finger on a moving page cancels that one glide; it must not end the listening.
         engine.requests.collectLatest { (page, glide) ->
-            try {
-                when {
-                    scroll && glide && animate -> list.animateScrollToItem(page)
-                    scroll -> list.scrollToItem(page)
-                    glide && animate -> pager.animateScrollToPage(page)
-                    else -> pager.scrollToPage(page)
-                }
-            } finally {
-                engine.arrived(page)
+            // A finger lifted from a moving page makes it settle where it is; start after that, so the turn wins.
+            withFrameNanos {}
+            when {
+                scroll && glide && animate -> list.animateScrollToItem(page)
+                scroll -> list.scrollToItem(page)
+                glide && animate -> pager.animateScrollToPage(page)
+                else -> pager.scrollToPage(page)
             }
         }
     }
@@ -138,13 +145,27 @@ fun PdfPages(engine: PdfEngine, scroll: Boolean, animate: Boolean, bare: Boolean
                 }
             }
             .pointerInput(Unit) {
+                // Turns the moment the finger lifts, even over a page still moving, so quick taps never wait to see if they are a double tap.
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    var tap = sideTap(down.position.x, size.width)
+                    do {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.changes.size > 1 || (event.changes[0].position - down.position).getDistance() > viewConfiguration.touchSlop) tap = 0
+                        if (event.changes[0].uptimeMillis - down.uptimeMillis > viewConfiguration.longPressTimeoutMillis) tap = 0
+                    } while (event.changes.any { it.pressed })
+                    if (tap < 0) engine.previous() else if (tap > 0) engine.next()
+                }
+            }
+            .pointerInput(Unit) {
                 detectTapGestures(
                     onDoubleTap = {
+                        if (sideTap(it.x, size.width) != 0) return@detectTapGestures
                         if (zoom.by > 1.01f) { zoom.shift = Offset.Zero; zoom.by = 1f } else zoom.set(2.5f, Offset(size.width / 2 - it.x, size.height / 2 - it.y) * 1.5f, size)
                         zoom.settled = zoom.by
                     },
                     onTap = {
-                        when {
+                        if (sideTap(it.x, size.width) == 0) when {
                             !turnsByTap || it.x in size.width * 0.3f..size.width * 0.7f -> middle()
                             it.x < size.width * 0.3f -> engine.previous()
                             else -> engine.next()

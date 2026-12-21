@@ -1,5 +1,7 @@
 package com.bookreader.app.library
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -55,7 +57,7 @@ private val SORTS = listOf(
 )
 
 @Composable
-fun AllBooksScreen(books: List<Book>, sort: BookSort, onSort: (BookSort) -> Unit, onBook: (Book) -> Unit, onSearch: () -> Unit, onAdd: () -> Unit) = Column(Modifier.fillMaxSize()) {
+fun AllBooksScreen(books: List<Book>, sort: BookSort, onSort: (BookSort) -> Unit, onRead: (Book) -> Unit, onDetails: (Book) -> Unit, onSearch: () -> Unit, onAdd: () -> Unit) = Column(Modifier.fillMaxSize()) {
     Row(Modifier.padding(start = 20.dp, end = 10.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.all_books), Modifier.weight(1f).semantics { heading() }, style = Type.title)
         GlyphButton(Glyph.SEARCH, stringResource(R.string.search_library), onClick = onSearch)
@@ -83,13 +85,21 @@ fun AllBooksScreen(books: List<Book>, sort: BookSort, onSort: (BookSort) -> Unit
     LazyVerticalGrid(
         GridCells.Adaptive(96.dp), Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
-        horizontalArrangement = Arrangement.spacedBy(13.dp), verticalArrangement = Arrangement.spacedBy(18.dp),
+        horizontalArrangement = Arrangement.spacedBy(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         items(sorted, key = { it.id }) { book ->
             val words = book.progressWords()
-            Column(Modifier.clickable(role = Role.Button) { onBook(book) }.semantics(mergeDescendants = true) { contentDescription = listOfNotNull(book.title, book.author, words).joinToString() }) {
-                Cover(book, Modifier.fillMaxWidth())
-                Text(words, Modifier.padding(top = 7.dp), style = Type.tiny, color = Palette.quiet)
+            val details = stringResource(R.string.details_of, book.title)
+            Column {
+                Box(
+                    Modifier.combinedClickable(role = Role.Button, onLongClickLabel = details, onLongClick = { onDetails(book) }) { if (book.missing) onDetails(book) else onRead(book) }
+                        .semantics(mergeDescendants = true) { contentDescription = listOfNotNull(book.title, book.author, words).joinToString() },
+                ) { Cover(book, Modifier.fillMaxWidth()) }
+                Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // May run into the button's empty edge rather than wrap.
+                    Text(words, Modifier.weight(1f).clearAndSetSemantics {}, style = Type.tiny, color = Palette.quiet, softWrap = false, overflow = TextOverflow.Visible)
+                    if (!book.missing) GlyphButton(Glyph.MORE, details, tint = Palette.quiet) { onDetails(book) }
+                }
             }
         }
     }

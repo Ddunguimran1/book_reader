@@ -134,7 +134,7 @@ private fun EpubPages(vm: ReaderViewModel, activity: ReaderActivity, book: EpubB
         ready = true
     }
     // Fixed room around the page, so showing the controls never moves the words.
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout).padding(top = 12.dp)) {
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout)) {
         Box(Modifier.weight(1f).fillMaxWidth().testTag("epub")) {
             if (ready) AndroidFragment<EpubNavigatorFragment>(Modifier.fillMaxSize()) { pages = it; activity.attach(it, book) }
             val shown by activity.pageShown.collectAsStateWithLifecycle()
@@ -142,7 +142,7 @@ private fun EpubPages(vm: ReaderViewModel, activity: ReaderActivity, book: EpubB
         }
         val label = stringResource(R.string.show_controls)
         Row(
-            Modifier.fillMaxWidth().clickable(onClickLabel = label, role = Role.Button) { vm.toggleControls() }.heightIn(min = 48.dp).padding(horizontal = 28.dp),
+            Modifier.fillMaxWidth().clickable(onClickLabel = label, role = Role.Button) { vm.toggleControls() }.padding(start = 28.dp, end = 28.dp, bottom = 8.dp),
             Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
         ) {
             val quiet = look.theme.ink.copy(alpha = 0.72f)

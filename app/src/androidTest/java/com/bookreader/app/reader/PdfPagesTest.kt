@@ -50,6 +50,16 @@ class PdfPagesTest {
     }
 
     @Test
+    fun `quick taps turn one page each`() {
+        val engine = engine(9)
+        show(engine)
+        compose.onNodeWithTag("pdf").performTouchInput { repeat(6) { down(Offset(width * 0.9f, height / 2f)); advanceEventTime(40); up(); advanceEventTime(90) } }
+        compose.waitUntil(5000) { engine.page == 6 }
+        compose.onNodeWithTag("pdf").performTouchInput { repeat(2) { down(Offset(width * 0.1f, height / 2f)); advanceEventTime(40); up(); advanceEventTime(90) } }
+        compose.waitUntil(5000) { engine.page == 4 }
+    }
+
+    @Test
     fun `a finger on a turning page does not stop later turns`() {
         val engine = engine(9)
         show(engine)

@@ -1,5 +1,11 @@
 package com.bookreader.app.library
 
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -109,6 +115,41 @@ class LibraryScreensTest {
         val order = shelf.forCarousel().map { it.title }
         assertEquals(listOf("now", "older", "new"), order.take(3))
         assertEquals("done", order.last())
+    }
+
+    @Test
+    fun `a swipe up brings in all books and a swipe down puts them away`() {
+        val books = listOf(book(1, "Emma", 0.3), book(2, "Walden"))
+        var details: Book? = null
+        show {
+            LibraryPages(rememberPagerState { 2 }, { LibraryScreen(books, 2, {}, {}, {}, {}, {}) }) {
+                AllBooksScreen(books, BookSort.TITLE, {}, { opened = it }, { details = it }, {}, {})
+            }
+        }
+        compose.onNodeWithText("All books").assertIsNotDisplayed()
+        // Starts on the carousel itself, where most thumbs will be.
+        compose.onNodeWithTag("carousel").performTouchInput { swipe(center, center - Offset(0f, height * 0.6f), 150) }
+        compose.onNodeWithText("All books").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Walden, Someone, 0% read").performClick()
+        assertEquals("one tap reads", "Walden", opened?.title)
+        compose.onNodeWithContentDescription("Details of Emma").performClick()
+        assertEquals("Emma", details?.title)
+        compose.onNodeWithText("All books").performTouchInput { swipe(center, center + Offset(0f, 900f), 150) }
+        compose.onNodeWithText("All books").assertIsNotDisplayed()
+    }
+
+    @Test
+    fun `the name of a book never moves or resizes the carousel`() {
+        var books by mutableStateOf(listOf(book(1, "Emma", author = null)))
+        show { LibraryScreen(books, 1, {}, {}, {}, {}, {}) }
+        fun place(): Rect {
+            compose.waitUntil(5000) { runCatching { compose.onNodeWithTag("carousel").assertIsDisplayed() }.isSuccess }
+            return compose.onNodeWithTag("carousel").fetchSemanticsNode().boundsInRoot
+        }
+        val short = place()
+        compose.runOnUiThread { books = listOf(book(2, "The Strange Case of Dr Jekyll and Mr Hyde and Many Other Long Stories Besides")) }
+        compose.waitForIdle()
+        assertEquals(short, place())
     }
 
     @Test
