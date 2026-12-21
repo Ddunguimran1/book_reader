@@ -42,11 +42,12 @@ fun WidgetsScreen(facts: suspend () -> WidgetFacts, onBack: () -> Unit) = Column
             val views by produceState<android.widget.RemoteViews?>(null, widget, Palette.theme) { value = widget.views(context, facts()) }
             val shown = views
             if (shown != null) AndroidView(
-                { FrameLayout(it) },
+                // This window would swap in its own picture views, which widgets may not use.
+                { FrameLayout(it.applicationContext) },
                 Modifier.widthIn(max = if (widget == Widget.STREAK) 190.dp else 360.dp).fillMaxWidth().height(if (widget == Widget.STREAK) 170.dp else 140.dp).clearAndSetSemantics {},
             ) { frame ->
                 frame.removeAllViews()
-                frame.addView(shown.apply(context, frame))
+                frame.addView(shown.apply(context.applicationContext, frame))
                 // A picture of the widget, not the widget: only the button below does something.
                 frame.getChildAt(0).apply { setOnClickListener(null); isClickable = false }
             }

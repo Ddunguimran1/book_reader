@@ -1,5 +1,13 @@
 package com.bookreader.app.widgets
 
+import org.junit.Rule
+import com.bookreader.app.ui.BookReaderTheme
+import com.bookreader.app.MainActivity
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.activity.compose.setContent
+import android.view.ViewGroup
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
@@ -20,6 +28,9 @@ import java.time.LocalDate
 
 @RunWith(AndroidJUnit4::class)
 class WidgetsTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
     private val today = LocalDate.of(2026, 12, 21)
     private val nothing = WidgetFacts(null, emptyList(), emptyList(), emptyMap(), AppTheme.MIDNIGHT, true, today)
 
@@ -48,6 +59,15 @@ class WidgetsTest {
         shown(Widget.STREAK, facts.copy(countStreaks = false)).run { assertEquals("12", words(R.id.number)); assertEquals("minutes read today", words(R.id.words)) }
         shown(Widget.HIGHLIGHT, facts).run { assertEquals("Call me Ishmael.", words(R.id.quote)); assertEquals("Moby-Dick", words(R.id.source)) }
     }
+
+    @Test
+    fun `the widgets window opens in the app itself`() {
+        compose.activity.runOnUiThread { compose.activity.setContent { BookReaderTheme { WidgetsScreen({ nothing.copy(book = aBook("Moby-Dick").copy(openedAt = 1)) }) {} } } }
+        compose.onNodeWithText("A highlight a day").performScrollTo().assertExists()
+        compose.waitUntil(5000) { found(compose.activity.window.decorView, "Moby-Dick") }
+    }
+
+    private fun found(view: View, words: String): Boolean = (view as? TextView)?.text?.toString() == words || (view as? ViewGroup)?.let { g -> (0 until g.childCount).any { found(g.getChildAt(it), words) } } == true
 
     @Test
     fun `with nothing read yet they say what to do`() {
