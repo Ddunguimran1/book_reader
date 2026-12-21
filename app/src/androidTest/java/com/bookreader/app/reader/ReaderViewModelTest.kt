@@ -309,7 +309,25 @@ class ReaderViewModelTest {
         act { vm.paused() }
         clock += 500_000
         act { engine.place.value = Place("a", 0.1) }
-        until { books.days().first().sumOf { it.millis } == 60_000L + 120_000 + 30_000 }
+        try { until { books.days().first().sumOf { it.millis } == 60_000L + 120_000 + 30_000 } } catch (e: Exception) { throw AssertionError("time was " + runBlocking { books.days().first() }, e) }
+        try { until { books.byId(id)!!.finishedAt != null } } catch (e: Exception) { throw AssertionError("book was " + runBlocking { books.byId(id) }, e) }
+    }
+
+    @Test
+    fun `the last page counts even when the phone is too busy to save it`() {
+        val waiting = java.util.concurrent.ConcurrentLinkedQueue<Runnable>()
+        var busy = true
+        val slow = object : kotlinx.coroutines.CoroutineDispatcher() {
+            override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) { if (busy) waiting += block else kotlinx.coroutines.Dispatchers.IO.dispatch(context, block) }
+        }
+        val vm = screen(id, books, settings, { FakeBook() }, kotlinx.coroutines.CoroutineScope(slow))
+        until { vm.state.value != ReaderState.Loading }
+        act { vm.attach(engine); engine.place.value = Place("b", 0.9) }
+        act { engine.place.value = Place("c", 1.0) }
+        act { engine.place.value = Place("a", 0.1) }
+        busy = false
+        waiting.forEach { it.run() }
+        until { books.byId(id)!!.position == "a" }
         until { books.byId(id)!!.finishedAt != null }
     }
 

@@ -31,8 +31,36 @@
     <string name="no_match">No books match</string>
     <string name="type_to_search">Search by title or author</string>
 
+    <string name="genres">Genres</string>
+    <string name="genre">Genre</string>
+    <string name="genre_name">Name of the genre</string>
+    <string name="own_genre">Your own genre</string>
+    <string name="not_sorted">Not sorted yet</string>
+    <string name="sort_them">Sort them</string>
+    <string name="sort_books">Sort your books</string>
+    <string name="all_sorted">Every book has a place</string>
+    <plurals name="left_to_sort">
+        <item quantity="one">%d book left. Tap where it belongs.</item>
+        <item quantity="other">%d books left. Tap where this one belongs.</item>
+    </plurals>
+    <string name="skip">Skip</string>
+    <string name="add">Add</string>
+    <string name="save">Save</string>
+    <string name="name_author">Name and author</string>
+    <string name="genre_crime">Crime and dark minds</string>
+    <string name="genre_money">Money and business</string>
+    <string name="genre_focus">Focus and habits</string>
+    <string name="genre_faith">Faith and spirit</string>
+    <string name="genre_influence">Power and people</string>
+    <string name="genre_psychology">Psychology</string>
+    <string name="genre_ideas">Ideas and wisdom</string>
+    <string name="genre_growth">Life and growth</string>
+    <string name="genre_history">History and society</string>
+    <string name="genre_science">Science and health</string>
+    <string name="genre_tech">Technology</string>
+    <string name="genre_fiction">Stories and classics</string>
+
     <!-- Book details -->
-    <string name="book_details">Book details</string>
     <string name="details_of">Details of %1$s</string>
     <string name="file">File</string>
     <string name="file_missing">File not found</string>
@@ -117,6 +145,7 @@
     <string name="green">Green</string>
     <string name="blue">Blue</string>
     <string name="pink">Pink</string>
+    <string name="look_up">Look up</string>
     <string name="copy">Copy</string>
     <string name="share">Share</string>
     <string name="edit_note">Edit note</string>
@@ -258,6 +287,38 @@
     <string name="not_a_backup">That file is not a backup from this app, or it is damaged. Nothing was changed.</string>
     <string name="stop_backup">Stop updating this file</string>
     <string name="stop_backup_detail">The file stays where it is</string>
+    <string name="eyes">Eye comfort</string>
+    <string name="warmth">Warm light</string>
+    <string name="warm_evenings">Only in the evening</string>
+    <string name="warm_evenings_detail">From 7 in the evening until 6 in the morning</string>
+    <string name="remind_rest">Remind me to rest my eyes every</string>
+    <string name="remind_rest_detail">A small card shows for 20 seconds while you read. Putting the book down starts the count again.</string>
+    <string name="rest_eyes">Rest your eyes for 20 seconds</string>
+    <plurals name="rest_eyes_detail">
+        <item quantity="one">You have read for %d minute. Look at something far away.</item>
+        <item quantity="other">You have read for %d minutes. Look at something far away.</item>
+    </plurals>
+    <string name="sample">It was a bright cold day, and the page was easy on the eyes.</string>
+    <string name="widgets">Home screen widgets</string>
+    <string name="widgets_detail">They follow your theme and stay up to date by themselves.</string>
+    <string name="widgets_by_hand">You can also hold an empty spot on your home screen, choose Widgets and find Book Reader.</string>
+    <string name="add_to_home">Add to home screen</string>
+    <string name="widget_continue">Continue reading</string>
+    <string name="widget_continue_detail">Your current book. One tap opens it at your page.</string>
+    <string name="widget_no_book">Open a book to see it here</string>
+    <string name="widget_streak">Reading streak</string>
+    <string name="widget_streak_detail">Days in a row and today’s minutes. A tap goes on reading.</string>
+    <plurals name="widget_in_a_row">
+        <item quantity="one">day in a row</item>
+        <item quantity="other">days in a row</item>
+    </plurals>
+    <string name="widget_minutes_today">minutes read today</string>
+    <string name="widget_n_today">%d min today</string>
+    <string name="widget_keep_going">Read today to keep it</string>
+    <string name="widget_begin">Read a page to begin</string>
+    <string name="widget_highlight">A highlight a day</string>
+    <string name="widget_highlight_detail">Something you marked, a different one each day.</string>
+    <string name="widget_no_highlight">Highlight words while you read, and one shows up here each day.</string>
     <string name="taps">Taps and buttons</string>
     <string name="left_side">Tap the left side</string>
     <string name="right_side">Tap the right side</string>

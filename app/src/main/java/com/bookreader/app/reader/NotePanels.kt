@@ -85,6 +85,10 @@ fun SelectionBar(vm: ReaderViewModel, modifier: Modifier, picked: suspend () -> 
                 }
             }
             tool(Glyph.NOTE, R.string.note) { at, words -> vm.mark(at.toJSON().toString(), words, name, NoteColor.YELLOW, write = true) }
+            tool(Glyph.SEARCH, R.string.look_up) { _, words ->
+                // Dictionaries and translators on the phone offer themselves for this; the app itself stays offline.
+                context.startActivity(Intent.createChooser(Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain").putExtra(Intent.EXTRA_PROCESS_TEXT, words).putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true), null))
+            }
             tool(Glyph.COPY, R.string.copy) { _, words -> context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, words)) }
             tool(Glyph.SHARE, R.string.share) { _, words ->
                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, words), null))

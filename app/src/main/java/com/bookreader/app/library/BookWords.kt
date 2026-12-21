@@ -20,7 +20,7 @@ fun Book.progressWords(): String = when {
 }
 
 private val MARKS = Regex("\\p{M}+")
-private fun fold(text: String) = Normalizer.normalize(text, Normalizer.Form.NFD).replace(MARKS, "").lowercase()
+internal fun fold(text: String) = Normalizer.normalize(text, Normalizer.Form.NFD).replace(MARKS, "").lowercase()
 
 /** Every word typed must appear in the title or author; case and accents do not matter. */
 fun List<Book>.matching(query: String): List<Book> {

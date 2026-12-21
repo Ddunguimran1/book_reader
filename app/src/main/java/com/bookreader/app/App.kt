@@ -1,5 +1,8 @@
 package com.bookreader.app
 
+import com.bookreader.app.widgets.keepWidgetsFresh
+import com.bookreader.app.library.tidyName
+import com.bookreader.app.data.BookFormat
 import com.bookreader.app.pdftext.TextVersions
 import com.bookreader.app.data.Backups
 import android.app.Application
@@ -37,10 +40,21 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        scope.launch { importer.cleanUp() }
+        scope.launch { importer.cleanUp(); tidyNames() }
+        scope.launch { keepWidgetsFresh() }
         // shortcut: a light theme shows a moment of dark while this loads; store it in SharedPreferences if that bothers people
         scope.launch(Dispatchers.Main) { settings.flow.collect { Palette.theme = it.theme } }
     }
+}
+
+/** Once, for books added before file names were turned into proper ones. */
+private suspend fun App.tidyNames() {
+    if (settings.flow.first().namesTidied) return
+    for (book in books.everything()) if (book.format == BookFormat.PDF && book.author == null) {
+        val name = tidyName(book.title)
+        if (name.title != book.title) books.saveName(book.id, name.title, name.author)
+    }
+    settings.update { it.copy(namesTidied = true) }
 }
 
 val Context.app get() = applicationContext as App

@@ -151,7 +151,7 @@ class TextVersions(private val context: Context, private val inspector: BookInsp
                             if (lines.letters() < FEW_LETTERS) lines = typed
                             image.recycle()
                         }
-                        val page = PageText(lines, isScan, isScan && lines.letters() < FEW_LETTERS)
+                        val page = PageText(lines, isScan, isScan && (number == 0 || lines.letters() < FEW_LETTERS))
                         found += page
                         out.appendLine(Json.encodeToString(page))
                         out.flush()
@@ -159,6 +159,7 @@ class TextVersions(private val context: Context, private val inspector: BookInsp
                 }
                 outlineOf(document)
             }
+            // The first page is the cover: a picture says more than the words scattered over it.
             if (found.all { it.lines.isEmpty() }) throw IOException("No words in it")
             val shown = found.mapIndexed { number, page ->
                 if (!page.picture) return@mapIndexed page

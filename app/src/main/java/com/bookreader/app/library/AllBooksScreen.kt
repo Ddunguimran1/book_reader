@@ -1,5 +1,6 @@
 package com.bookreader.app.library
 
+import com.bookreader.app.ui.SegmentedChoice
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
@@ -57,11 +58,21 @@ private val SORTS = listOf(
 )
 
 @Composable
-fun AllBooksScreen(books: List<Book>, sort: BookSort, onSort: (BookSort) -> Unit, onRead: (Book) -> Unit, onDetails: (Book) -> Unit, onSearch: () -> Unit, onAdd: () -> Unit) = Column(Modifier.fillMaxSize()) {
+fun AllBooksScreen(
+    books: List<Book>, sort: BookSort, onSort: (BookSort) -> Unit, onRead: (Book) -> Unit, onDetails: (Book) -> Unit, onSearch: () -> Unit, onAdd: () -> Unit,
+    title: String = stringResource(R.string.all_books),
+    /** Null where there is only one way to look at them. */
+    byGenre: Boolean? = null, onByGenre: (Boolean) -> Unit = {}, shelves: @Composable () -> Unit = {},
+) = Column(Modifier.fillMaxSize()) {
     Row(Modifier.padding(start = 20.dp, end = 10.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.all_books), Modifier.weight(1f).semantics { heading() }, style = Type.title)
+        Text(title, Modifier.weight(1f).semantics { heading() }, style = Type.title)
         GlyphButton(Glyph.SEARCH, stringResource(R.string.search_library), onClick = onSearch)
         GlyphButton(Glyph.PLUS, stringResource(R.string.add_books), onClick = onAdd)
+    }
+    if (byGenre != null) SegmentedChoice(listOf(false to stringResource(R.string.grid), true to stringResource(R.string.genres)), byGenre, Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp), onByGenre)
+    if (byGenre == true) {
+        Box(Modifier.padding(top = 10.dp)) { shelves() }
+        return@Column
     }
     Box(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
         var open by remember { mutableStateOf(false) }

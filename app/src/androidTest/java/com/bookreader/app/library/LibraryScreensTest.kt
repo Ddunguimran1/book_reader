@@ -1,5 +1,7 @@
 package com.bookreader.app.library
 
+import com.bookreader.app.reader.warmthAt
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import com.bookreader.app.you.TapsScreen
@@ -266,5 +268,58 @@ class LibraryScreensTest {
         compose.onNodeWithText("2 days").performScrollTo().assertExists()
         compose.onNodeWithText("Count streaks").performScrollTo().performClick()
         compose.onNodeWithText("2 days").assertDoesNotExist()
+    }
+
+    @Test
+    fun `books stand on shelves and a shelf opens`() {
+        val books = listOf(book(1, "The psychology of money"), book(2, "Rich Dad Poor Dad"), book(3, "Dracula"), book(4, "Tide tables"))
+        var by by mutableStateOf(false)
+        var shelf: String? = null
+        var sorting = false
+        show { AllBooksScreen(books, BookSort.TITLE, {}, {}, {}, {}, {}, byGenre = by, onByGenre = { by = it }) { Shelves(books, { opened = it }, {}, { shelf = it }) { sorting = true } } }
+        compose.onNodeWithText("Genres").performClick()
+        compose.onNodeWithText("2 books").assertExists()
+        compose.onNodeWithText("Stories and classics").assertExists()
+        compose.onNodeWithText("Not sorted yet").performScrollTo().performClick()
+        assertTrue(sorting)
+        compose.onNodeWithText("Money and business").performClick()
+        assertEquals("MONEY", shelf)
+        compose.onNodeWithContentDescription("Dracula", substring = true).performClick()
+        assertEquals(3L, opened!!.id)
+    }
+
+    @Test
+    fun `sorting goes book by book and takes a genre of ones own`() {
+        var books by mutableStateOf(listOf(book(1, "Tide tables"), book(2, "Dracula"), book(3, "Untold")))
+        show { SortScreen(books, { at, shelf -> books = books.map { if (it.id == at.id) it.copy(genre = shelf) else it } }) {} }
+        compose.onNodeWithText("Tide tables").assertExists()
+        compose.onNodeWithText("Your own genre").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Name of the genre").performScrollTo().performTextInput("Sea")
+        compose.onNodeWithText("Add").performScrollTo().performClick()
+        compose.onNodeWithText("Untold").assertExists()
+        compose.onNodeWithText("Sea").assertExists()
+        compose.onNodeWithText("Skip").performScrollTo().performClick()
+        compose.onNodeWithText("Every book has a place").assertExists()
+        assertEquals(listOf("Sea", null, null), books.map { it.genre })
+    }
+
+    @Test
+    fun `a book can be renamed and moved`() {
+        var book by mutableStateOf(book(1, "drcula"))
+        show { BookDetailsScreen(book, false, {}, {}, {}, {}, emptyList(), { book = book.copy(genre = it) }) { title, author -> book = book.copy(title = title, author = author) } }
+        compose.onNodeWithText("Name and author").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Title").performTextReplacement("Dracula")
+        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithText("Stories and classics").performScrollTo().assertExists()
+        compose.onNodeWithText("Genre").performClick()
+        compose.onNodeWithText("Ideas and wisdom").performClick()
+        assertEquals("IDEAS", book.genre)
+    }
+
+    @Test
+    fun `eye comfort follows the clock`() {
+        val warm = AppSettings(warmth = 0.5f)
+        assertEquals(listOf(0.5f, 0.5f, 0f, 0f, 0.5f), listOf(0, 5, 6, 18, 19).map(warm::warmthAt))
+        assertEquals(0.5f, warm.copy(warmEvenings = false).warmthAt(12))
     }
 }

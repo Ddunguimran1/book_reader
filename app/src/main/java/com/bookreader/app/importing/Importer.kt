@@ -240,7 +240,7 @@ class Importer(
         return books.insert(
             Book(
                 title = found.title, author = found.author, format = found.format, uri = uri, ownCopy = ownCopy,
-                fingerprint = fingerprint, size = size, modified = modified, coverPath = cover, addedAt = now(),
+                fingerprint = fingerprint, size = size, modified = modified, coverPath = cover, addedAt = now(), subjects = found.subjects,
             ),
         )
     }

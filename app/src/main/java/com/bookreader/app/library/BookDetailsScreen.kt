@@ -34,7 +34,9 @@ import com.bookreader.app.ui.SettingRow
 import com.bookreader.app.ui.Type
 
 @Composable
-fun BookDetailsScreen(book: Book, wrongFile: Boolean, onRead: () -> Unit, onFind: () -> Unit, onRemove: () -> Unit, onBack: () -> Unit) {
+fun BookDetailsScreen(book: Book, wrongFile: Boolean, onRead: () -> Unit, onFind: () -> Unit, onRemove: () -> Unit, onBack: () -> Unit, own: List<String> = emptyList(), onGenre: (String) -> Unit = {}, onName: (String, String?) -> Unit = { _, _ -> }) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    var naming by rememberSaveable { mutableStateOf(false) }
     var asking by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         GlyphButton(Glyph.BACK, stringResource(R.string.back), Modifier.padding(start = 6.dp, top = 12.dp), onClick = onBack)
@@ -50,13 +52,17 @@ fun BookDetailsScreen(book: Book, wrongFile: Boolean, onRead: () -> Unit, onFind
             } else {
                 PrimaryButton(stringResource(if (book.openedAt == null) R.string.start_reading else R.string.continue_reading), Modifier.fillMaxWidth(), onRead)
             }
+            SettingRow(stringResource(R.string.genre), Modifier.padding(top = 18.dp), value = shelfName(book.shelf), glyph = Glyph.BOOKS) { choosing = true }
+            SettingRow(stringResource(R.string.name_author), glyph = Glyph.NOTE) { naming = true }
             SettingRow(
-                stringResource(R.string.file), Modifier.padding(top = 18.dp), glyph = Glyph.FILE,
+                stringResource(R.string.file), glyph = Glyph.FILE,
                 value = "${book.format}, ${Formatter.formatShortFileSize(LocalContext.current, book.size)}",
             )
             SettingRow(stringResource(R.string.remove_book), glyph = Glyph.TRASH, end = null) { asking = true }
         }
     }
+    if (choosing) GenreDialog(book, own, onGenre) { choosing = false }
+    if (naming) NameDialog(book, onName) { naming = false }
     if (asking) {
         AlertDialog(
             onDismissRequest = { asking = false },

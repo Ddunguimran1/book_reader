@@ -1,5 +1,6 @@
 package com.bookreader.app.library
 
+import com.bookreader.app.ui.BackHeader
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.Box
@@ -74,11 +75,15 @@ fun LibraryScreen(
     onAll: () -> Unit,
     onSearch: () -> Unit,
     onAdd: () -> Unit,
+    /** A genre has its own name at the top and a way back; the whole library has neither. */
+    genre: String? = null,
+    onBack: () -> Unit = {},
 ) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val room = maxHeight
     val words = 300.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = room), Arrangement.SpaceBetween) {
-        Row(Modifier.padding(start = 20.dp, end = 10.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (genre != null) BackHeader(genre, onBack)
+        else Row(Modifier.padding(start = 20.dp, end = 10.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.library), Modifier.weight(1f).semantics { heading() }, style = Type.strong.copy(fontSize = Type.quote.fontSize))
             GlyphButton(Glyph.SEARCH, stringResource(R.string.search_library), onClick = onSearch)
             // Named, not just a plus: the plus alone was missed.

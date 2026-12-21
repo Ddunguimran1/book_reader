@@ -13,8 +13,8 @@ android {
         applicationId = "com.bookreader.app" // temporary until the app is named
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "0.2"
         // Every phone sold; the others are only for emulators, and each adds the scan reader again.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

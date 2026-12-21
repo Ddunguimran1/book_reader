@@ -1,5 +1,13 @@
 package com.bookreader.app
 
+import com.bookreader.app.widgets.widgetFacts
+import com.bookreader.app.widgets.WidgetsScreen
+import com.bookreader.app.you.EyesScreen
+import com.bookreader.app.library.ownGenres
+import com.bookreader.app.library.shelfName
+import com.bookreader.app.library.shelf
+import com.bookreader.app.library.SortScreen
+import com.bookreader.app.library.Shelves
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import java.time.LocalDate
@@ -165,17 +173,34 @@ class MainActivity : AppCompatActivity() {
             NavHost(nav, "library", Modifier.weight(1f), enterTransition = { fadeIn(tween(120)) }, exitTransition = { fadeOut(tween(120)) }) {
                 composable("library") {
                     val recent = remember(books) { books.forCarousel().take(CAROUSEL_BOOKS) }
-                    val all = @Composable { AllBooksScreen(books, settings.sort, { sort -> change { it.copy(sort = sort) } }, read, details, search, add) }
+                    val all = @Composable { AllBooksScreen(books, settings.sort, { sort -> change { it.copy(sort = sort) } }, read, details, search, add, byGenre = settings.shelves, onByGenre = { on -> change { it.copy(shelves = on) } }) {
+                        Shelves(books, open, details, { nav.navigate("genre/${Uri.encode(it)}") }) { nav.navigate("sort") }
+                    } }
                     when {
                         books.isEmpty() -> FirstOpenScreen(chooseFolder, chooseFiles)
                         settings.opensOnGrid -> all()
                         else -> LibraryPages(pages, { LibraryScreen(recent, books.size, read, details, { scope.launch { pages.animateScrollToPage(1) } }, search, add) }, all)
                     }
                 }
+                composable("genre/{shelf}") { entry ->
+                    val shelf = entry.arguments?.getString("shelf")
+                    val here = remember(books, shelf) { books.filter { it.shelf == shelf } }
+                    // Its last book was moved to another shelf.
+                    if (here.isEmpty()) LaunchedEffect(Unit) { nav.popBackStack() }
+                    else {
+                        val both = rememberPagerState { 2 }
+                        val name = shelfName(shelf)
+                        LibraryPages(
+                            both,
+                            { LibraryScreen(remember(here) { here.forCarousel().take(CAROUSEL_BOOKS) }, here.size, read, details, { scope.launch { both.animateScrollToPage(1) } }, search, add, name) { nav.popBackStack() } },
+                        ) { AllBooksScreen(here, settings.sort, { sort -> change { it.copy(sort = sort) } }, read, details, search, add, name) }
+                    }
+                }
+                composable("sort") { SortScreen(books, { book, shelf -> app.scope.launch { app.books.saveGenre(book.id, shelf) } }) { nav.popBackStack() } }
                 composable("search") { LibrarySearchScreen(books, open) { nav.popBackStack() } }
                 composable("book/{id}", listOf(navArgument("id") { type = NavType.LongType })) { entry ->
                     val book = books.firstOrNull { it.id == entry.arguments?.getLong("id") }
-                    if (book != null) Details(book, { read(book) }) { nav.popBackStack() }
+                    if (book != null) Details(book, books.ownGenres(), { read(book) }) { nav.popBackStack() }
                 }
                 composable("add") {
                     val items by app.importer.items.collectAsStateWithLifecycle()
@@ -198,6 +223,8 @@ class MainActivity : AppCompatActivity() {
                 }
                 composable("you") { YouScreen(settings, days, ::change) { nav.navigate(it) } }
                 composable("stats") { StatsScreen(days, everything, settings, ::change) { nav.popBackStack() } }
+                composable("eyes") { EyesScreen(settings, ::change) { nav.popBackStack() } }
+                composable("widgets") { WidgetsScreen({ widgetFacts(app) }) { nav.popBackStack() } }
                 composable("taps") { TapsScreen(settings, ::change) { nav.popBackStack() } }
                 composable("backup") { BackupWindow(settings) { nav.popBackStack() } }
                 composable("look") { GeneralLookScreen(settings, ::change) { nav.popBackStack() } }
@@ -245,12 +272,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     @Composable
-    private fun Details(book: Book, onRead: () -> Unit, onBack: () -> Unit) {
+    private fun Details(book: Book, own: List<String>, onRead: () -> Unit, onBack: () -> Unit) {
         var wrong by rememberSaveable(book.id) { mutableStateOf(false) }
         val find = rememberLauncherForActivityResult(OpenDocument()) { uri: Uri? ->
             if (uri != null) app.scope.launch { wrong = !app.importer.relink(book, uri) }
         }
-        BookDetailsScreen(book, wrong, onRead, { find.launch(BOOK_FILES) }, { onBack(); app.scope.launch { app.importer.remove(book); app.texts.forget(book) } }, onBack)
+        BookDetailsScreen(book, wrong, onRead, { find.launch(BOOK_FILES) }, { onBack(); app.scope.launch { app.importer.remove(book); app.texts.forget(book) } }, onBack, own, { app.scope.launch { app.books.saveGenre(book.id, it) } }) { title, author -> app.scope.launch { app.books.saveName(book.id, title, author) } }
     }
 }
 

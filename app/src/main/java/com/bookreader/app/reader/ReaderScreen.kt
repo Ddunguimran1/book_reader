@@ -118,6 +118,9 @@ fun ReaderScreen(vm: ReaderViewModel, activity: ReaderActivity) {
         }
     }
 
+    val settings by vm.app.collectAsStateWithLifecycle()
+    settings?.let { EyeComfort(it, look?.theme?.light != false) }
+
     leaving?.let { address ->
         AlertDialog(
             onDismissRequest = { activity.leaving.value = null },

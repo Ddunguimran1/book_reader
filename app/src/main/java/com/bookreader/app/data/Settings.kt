@@ -52,6 +52,14 @@ data class AppSettings(
     val swipeUpNotes: Boolean = true,
     val edgeBrightness: Boolean = false,
     val countStreaks: Boolean = true,
+    /** All books as shelves by genre instead of one grid. */
+    val shelves: Boolean = false,
+    /** Eye comfort: how warm the page is made, from 0 to 1, whether only in the evening, and minutes between reminders to look up. */
+    val warmth: Float = 0f,
+    val warmEvenings: Boolean = true,
+    val breakEvery: Int = 0,
+    /** Names of books added before names were tidied have been tidied too. */
+    val namesTidied: Boolean = false,
     /** The file the reader chose for backups, and when it was last written. */
     val backupUri: String? = null,
     val backedUpAt: Long = 0,

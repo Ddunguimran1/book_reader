@@ -1,5 +1,6 @@
 package com.bookreader.app.importing
 
+import com.bookreader.app.library.tidyName
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -33,7 +34,7 @@ import java.io.IOException
 enum class SkipReason { DAMAGED, PROTECTED, PASSWORD, UNSUPPORTED, DUPLICATE, NO_SPACE, UNREADABLE }
 
 sealed interface Inspection {
-    data class Ok(val title: String, val author: String?, val format: BookFormat, val cover: Bitmap?) : Inspection
+    data class Ok(val title: String, val author: String?, val format: BookFormat, val cover: Bitmap?, val subjects: String? = null) : Inspection
     data class Skip(val reason: SkipReason) : Inspection
 }
 
@@ -117,10 +118,11 @@ class BookInspector(private val context: Context) {
         return try {
             if (publication.isRestricted) return Inspection.Skip(SkipReason.PROTECTED)
             Inspection.Ok(
-                title = publication.metadata.title?.trim()?.ifBlank { null } ?: name,
+                title = publication.metadata.title?.trim()?.ifBlank { null } ?: tidyName(name).title,
                 author = publication.metadata.authors.map { it.name.trim() }.filter { it.isNotEmpty() }.distinct().joinToString(", ").ifEmpty { null },
                 format = BookFormat.EPUB,
                 cover = publication.coverFitting(Size(COVER_WIDTH, COVER_HEIGHT)),
+                subjects = publication.metadata.subjects.map { it.name.trim() }.filter { it.isNotEmpty() }.distinct().joinToString("; ").take(500).ifEmpty { null },
             )
         } finally {
             publication.close()
@@ -149,7 +151,7 @@ class BookInspector(private val context: Context) {
                         page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                     }
             }
-            Inspection.Ok(name, null, BookFormat.PDF, cover)
+            tidyName(name).let { Inspection.Ok(it.title, it.author, BookFormat.PDF, cover) }
         }
     }
 }

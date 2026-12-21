@@ -95,7 +95,10 @@ class DatabaseTest {
         testApp.openOrCreateDatabase("old.db", 0, null).use { db -> old.forEach(db::execSQL); db.version = 1 }
         val opened = BookDatabase.open(testApp, "old.db")
         runBlocking {
-            opened.books().byId(7)!!.let { assertEquals("page 9", it.position); assertEquals(0.5, it.percent, 0.0); assertEquals(null, it.finishedAt) }
+            opened.books().byId(7)!!.let { assertEquals("page 9", it.position); assertEquals(0.5, it.percent, 0.0); assertEquals(null, it.finishedAt); assertEquals(null, it.genre) }
+            opened.books().saveGenre(7, "FICTION")
+            opened.books().saveName(7, "New name", null)
+            opened.books().byId(7)!!.let { assertEquals("FICTION", it.genre); assertEquals("New name", it.title); assertEquals("page 9", it.position) }
             assertEquals("early", opened.books().bookmarks(7).first().single().label)
             opened.books().insert(aNote(7))
             opened.books().addTime(7, 100, 30)

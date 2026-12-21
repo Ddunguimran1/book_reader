@@ -1,5 +1,9 @@
 package com.bookreader.app.you
 
+import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.Box
+import com.bookreader.app.ui.LabelledSlider
+import com.bookreader.app.reader.warmTint
 import java.time.LocalDate
 import com.bookreader.app.ui.QuietButton
 import com.bookreader.app.ui.PrimaryButton
@@ -74,6 +78,8 @@ fun YouScreen(settings: AppSettings, days: List<ReadingDay>, onChange: ((AppSett
         SettingRow(stringResource(R.string.reading_stats), Modifier.padding(top = 8.dp)) { go("stats") }
         SettingRow(stringResource(R.string.backup), value = stringResource(if (settings.backupUri == null) R.string.off else R.string.on)) { go("backup") }
         SettingRow(stringResource(R.string.reading_look), value = stringResource(settings.look.font.label)) { go("look") }
+        SettingRow(stringResource(R.string.eyes), value = stringResource(if (settings.warmth > 0 || settings.breakEvery > 0) R.string.on else R.string.off)) { go("eyes") }
+        SettingRow(stringResource(R.string.widgets)) { go("widgets") }
         SettingRow(stringResource(R.string.taps)) { go("taps") }
         Heading(stringResource(R.string.opens_on), Modifier.padding(top = 20.dp, bottom = 8.dp))
         SegmentedChoice(listOf(false to stringResource(R.string.carousel), true to stringResource(R.string.grid)), settings.opensOnGrid) { on -> onChange { it.copy(opensOnGrid = on) } }
@@ -89,6 +95,23 @@ private val TapAction.label
         TapAction.CONTROLS -> R.string.tap_controls
         TapAction.NOTHING -> R.string.tap_nothing
     }
+
+@Composable
+fun EyesScreen(settings: AppSettings, onChange: ((AppSettings) -> AppSettings) -> Unit, onBack: () -> Unit) = Column(Modifier.fillMaxSize()) {
+    BackHeader(stringResource(R.string.eyes), onBack)
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+        val page = settings.look.theme
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(page.background)) {
+            Text(stringResource(R.string.sample), Modifier.padding(20.dp), style = Type.quote, color = page.ink)
+            Box(Modifier.matchParentSize().background(warmTint(settings.warmth, page.light)))
+        }
+        LabelledSlider(stringResource(R.string.warmth), settings.warmth, 0f..1f, if (settings.warmth == 0f) stringResource(R.string.off) else "${(settings.warmth * 100).roundToInt()}%", steps = 9) { to -> onChange { it.copy(warmth = (to * 10).roundToInt() / 10f) } }
+        ToggleRow(stringResource(R.string.warm_evenings), settings.warmEvenings, stringResource(R.string.warm_evenings_detail)) { on -> onChange { it.copy(warmEvenings = on) } }
+        Heading(stringResource(R.string.remind_rest), Modifier.padding(top = 24.dp, bottom = 8.dp))
+        SegmentedChoice(listOf(0, 20, 40, 60).map { it to if (it == 0) stringResource(R.string.off) else stringResource(R.string.n_min, it) }, settings.breakEvery) { every -> onChange { it.copy(breakEvery = every) } }
+        Text(stringResource(R.string.remind_rest_detail), Modifier.padding(vertical = 12.dp), style = Type.small, color = Palette.quiet)
+    }
+}
 
 @Composable
 fun TapsScreen(settings: AppSettings, onChange: ((AppSettings) -> AppSettings) -> Unit, onBack: () -> Unit) = Column(Modifier.fillMaxSize()) {

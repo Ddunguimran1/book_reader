@@ -47,6 +47,10 @@ data class Book(
     val missing: Boolean = false,
     /** When the last page was first reached. */
     val finishedAt: Long? = null,
+    /** The shelf the reader chose. Null while we may guess. */
+    val genre: String? = null,
+    /** What the file itself says it is about. */
+    val subjects: String? = null,
 )
 
 @Serializable
@@ -134,6 +138,12 @@ interface BookDao {
     @Query("UPDATE Book SET uri = :uri, ownCopy = :ownCopy, fingerprint = :fingerprint, size = :size, modified = :modified, missing = 0, removed = :removed WHERE id = :id")
     suspend fun saveFile(id: Long, uri: String, ownCopy: Boolean, fingerprint: String, size: Long, modified: Long, removed: Boolean)
 
+    @Query("UPDATE Book SET title = :title, author = :author WHERE id = :id")
+    suspend fun saveName(id: Long, title: String, author: String?)
+
+    @Query("UPDATE Book SET genre = :genre WHERE id = :id")
+    suspend fun saveGenre(id: Long, genre: String?)
+
     @Query("UPDATE Book SET missing = :missing WHERE id = :id")
     suspend fun saveMissing(id: Long, missing: Boolean)
 
@@ -210,6 +220,7 @@ interface BookDao {
             // Until its file turns up again it is shown as "File not found", with its place and notes safe.
             ids[book.id] = here?.id ?: insert(book.copy(id = 0, uri = "", ownCopy = false, coverPath = null, missing = true))
             if (here != null && book.position != null && (book.openedAt ?: 0) > (here.openedAt ?: 0)) savePosition(here.id, book.position, book.percent, book.openedAt ?: 0)
+            if (here != null && here.genre == null && book.genre != null) saveGenre(here.id, book.genre)
             if (here != null && book.finishedAt != null) markFinished(here.id, book.finishedAt)
         }
         val marks = everyBookmark().mapTo(HashSet()) { it.bookId to it.position }
@@ -232,7 +243,7 @@ interface BookDao {
 }
 
 /** Every version change needs a migration: losing someone's place in a book is never acceptable. */
-@Database(entities = [Book::class, Bookmark::class, PassedOver::class, Note::class, ReadingDay::class], version = 2, autoMigrations = [AutoMigration(1, 2)])
+@Database(entities = [Book::class, Bookmark::class, PassedOver::class, Note::class, ReadingDay::class], version = 3, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3)])
 abstract class BookDatabase : RoomDatabase() {
     abstract fun books(): BookDao
 

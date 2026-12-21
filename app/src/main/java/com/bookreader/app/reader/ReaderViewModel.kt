@@ -108,7 +108,6 @@ class ReaderViewModel(
         saveScope.launch {
             for (place in unsaved) try {
                 books.savePosition(bookId, place.position, place.percent, now())
-                if (place.percent >= 1.0) books.markFinished(bookId, now())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) { // One failed write must not stop the later ones.
@@ -134,6 +133,8 @@ class ReaderViewModel(
         if (from != null && from.position != to.position) pace.turned(now(), to.step - from.step)
         left.value = pace.minutesLeft(to.chapterStepsLeft)
         unsaved.trySend(to)
+        // Not left to the writer above: it skips places already passed, and the last page must not be one of them.
+        if (to.percent >= 1.0) keep { books.markFinished(bookId, now()) }
     }
 
     /** Finishes even if the book is closed at once. Started in place, so quick changes stay in order. */
