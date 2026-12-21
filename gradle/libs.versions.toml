@@ -1,0 +1,57 @@
+# The set Readium 3.4.0 itself builds with. Move them together with Readium.
+[versions]
+agp = "9.3.1"
+kotlin = "2.4.20"
+ksp = "2.3.9"
+readium = "3.4.0"
+compose = "1.12.0"
+material3 = "1.4.0"
+activity = "1.13.0"
+appcompat = "1.8.0"
+core = "1.19.0"
+fragment = "1.9.0"
+lifecycle = "2.11.0"
+navigation = "2.10.0"
+room = "3.0.2"
+datastore = "1.2.1"
+sqlite = "2.7.0"
+desugar = "2.1.5"
+coroutines = "1.11.0"
+serialization = "1.11.0"
+junit = "4.13.2"
+robolectric = "4.16.1"
+
+[libraries]
+readium-shared = { module = "org.readium.kotlin-toolkit:readium-shared", version.ref = "readium" }
+readium-streamer = { module = "org.readium.kotlin-toolkit:readium-streamer", version.ref = "readium" }
+readium-navigator = { module = "org.readium.kotlin-toolkit:readium-navigator", version.ref = "readium" }
+compose-foundation = { module = "androidx.compose.foundation:foundation", version.ref = "compose" }
+compose-ui = { module = "androidx.compose.ui:ui", version.ref = "compose" }
+compose-material3 = { module = "androidx.compose.material3:material3", version.ref = "material3" }
+compose-test = { module = "androidx.compose.ui:ui-test-junit4", version.ref = "compose" }
+compose-test-manifest = { module = "androidx.compose.ui:ui-test-manifest", version.ref = "compose" }
+activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
+fragment-compose = { module = "androidx.fragment:fragment-compose", version.ref = "fragment" }
+appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
+core = { module = "androidx.core:core-ktx", version.ref = "core" }
+fragment = { module = "androidx.fragment:fragment-ktx", version.ref = "fragment" }
+lifecycle-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
+lifecycle-viewmodel = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
+navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigation" }
+room-runtime = { module = "androidx.room3:room3-runtime", version.ref = "room" }
+room-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room" }
+sqlite-framework = { module = "androidx.sqlite:sqlite-framework", version.ref = "sqlite" }
+datastore = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
+desugar = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugar" }
+serialization = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
+coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
+junit = { module = "junit:junit", version.ref = "junit" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+room = { id = "androidx.room3", version.ref = "room" }

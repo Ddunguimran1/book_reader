@@ -1,0 +1,159 @@
+<resources>
+    <string name="app_name">Book Reader</string>
+    <string name="back">Back</string>
+    <string name="close">Close</string>
+    <string name="cancel">Cancel</string>
+
+    <!-- Library -->
+    <string name="library">Library</string>
+    <string name="you">You</string>
+    <string name="carousel_book">%1$s, %2$d%% read, %3$d of %4$d</string>
+    <string name="next_book">Next book</string>
+    <string name="previous_book">Previous book</string>
+    <string name="open_book">Open</string>
+    <string name="continue_reading">Continue reading</string>
+    <string name="start_reading">Start reading</string>
+    <string name="percent_read">%d%% read</string>
+    <string name="finished">Finished</string>
+    <string name="not_started">New</string>
+    <string name="search_library">Search your library</string>
+    <string name="add_books">Add books</string>
+    <string name="all_books">All books</string>
+    <plurals name="all_n_books">
+        <item quantity="one">All %d book</item>
+        <item quantity="other">All %d books</item>
+    </plurals>
+    <string name="sort_recent">Recently read</string>
+    <string name="sort_title">Title</string>
+    <string name="sort_author">Author</string>
+    <string name="sort_added">Date added</string>
+    <string name="sort_by">Sort by: %s</string>
+    <string name="no_match">No books match</string>
+    <string name="type_to_search">Search by title or author</string>
+
+    <!-- Book details -->
+    <string name="book_details">Book details</string>
+    <string name="file">File</string>
+    <string name="file_missing">File not found</string>
+    <string name="file_missing_detail">The file was moved or deleted, or its folder can’t be reached. Your place in the book is safe.</string>
+    <string name="find_file">Find the file</string>
+    <string name="wrong_file">That file is a different book. Pick the same file you had before.</string>
+    <string name="remove_book">Remove from library</string>
+    <string name="remove">Remove</string>
+    <string name="remove_title">Remove this book?</string>
+    <string name="remove_own">The app’s copy is deleted. The file you added it from is not touched.</string>
+    <string name="remove_folder">It leaves the library. The file stays in your folder.</string>
+
+    <!-- Adding -->
+    <string name="first_book">Add your first book</string>
+    <string name="first_book_detail">Pick a file or a whole folder. Your books stay on this phone.</string>
+    <string name="choose_folder">Choose a folder</string>
+    <string name="choose_files">Choose files</string>
+    <string name="formats">EPUB and PDF</string>
+    <string name="a_folder">A folder</string>
+    <string name="a_folder_detail">New books in it are added each time you open the app</string>
+    <string name="files">Files</string>
+    <string name="files_detail">Pick one or several. The app keeps its own copy</string>
+    <string name="adding">Adding books</string>
+    <string name="looking">Looking through your folder</string>
+    <string name="nothing_new">No new EPUB or PDF files found.</string>
+    <string name="go_to_library">Go to library</string>
+    <string name="added">Added</string>
+    <string name="waiting">Waiting</string>
+    <string name="working">Adding</string>
+    <string name="skip_damaged">Skipped: the file is damaged</string>
+    <string name="skip_protected">Skipped: the shop that sold it has locked it to its own app</string>
+    <string name="skip_password">Skipped: it needs a password</string>
+    <string name="skip_unsupported">Skipped: not an EPUB or PDF</string>
+    <string name="skip_duplicate">Skipped: already in your library</string>
+    <string name="skip_no_space">Skipped: the phone is full</string>
+    <string name="skip_unreadable">Skipped: the file could not be opened</string>
+
+    <!-- Reading -->
+    <string name="show_controls">Show controls</string>
+    <string name="back_to_library">Back to library</string>
+    <string name="cannot_open">This book can’t be opened</string>
+    <string name="cannot_open_detail">The file may be damaged, moved or deleted. Your place in it is safe.</string>
+    <string name="add_bookmark">Add bookmark</string>
+    <string name="remove_bookmark">Remove bookmark</string>
+    <string name="bookmark_label">%1$s · %2$d%%</string>
+    <string name="position">Position in book</string>
+    <string name="contents">Contents</string>
+    <string name="chapters">Chapters</string>
+    <string name="bookmarks">Bookmarks</string>
+    <string name="no_bookmarks">No bookmarks yet. Tap the ribbon while reading to add one.</string>
+    <string name="you_are_here">You are here</string>
+    <string name="search">Search</string>
+    <string name="search_book">Search this book</string>
+    <string name="searching">Searching</string>
+    <string name="no_matches">No matches</string>
+    <string name="first_matches">First %d matches. Type more to narrow it down.</string>
+    <plurals name="matches">
+        <item quantity="one">%d match</item>
+        <item quantity="other">%d matches</item>
+    </plurals>
+    <plurals name="minutes_left">
+        <item quantity="one">%d min left</item>
+        <item quantity="other">%d min left</item>
+    </plurals>
+    <plurals name="minutes_left_chapter">
+        <item quantity="one">%d min left in chapter</item>
+        <item quantity="other">%d min left in chapter</item>
+    </plurals>
+    <string name="page_n">Page %d</string>
+    <string name="page_of">Page %1$d of %2$d</string>
+    <string name="page_damaged">This page is damaged.</string>
+    <string name="go_back_page">Back to page %d</string>
+    <string name="go_back_percent">Back to where you were (%d%%)</string>
+    <string name="leave_title">Open this link in your browser?</string>
+    <string name="leave_open">Open</string>
+
+    <!-- Look -->
+    <string name="look">Look</string>
+    <string name="text_size">Text size</string>
+    <string name="light">Light</string>
+    <string name="sepia">Sepia</string>
+    <string name="dark">Dark</string>
+    <string name="sage">Sage</string>
+    <string name="rose">Rose</string>
+    <string name="grey">Grey</string>
+    <string name="night_blue">Night blue</string>
+    <string name="black">Black</string>
+    <string name="font">Font</string>
+    <string name="font_literata" translatable="false">Literata</string>
+    <string name="font_instrument" translatable="false">Instrument Serif</string>
+    <string name="font_figtree" translatable="false">Figtree</string>
+    <string name="font_dyslexic" translatable="false">OpenDyslexic</string>
+    <string name="turn_pages">Turn pages</string>
+    <string name="scroll">Scroll</string>
+    <string name="more_options">More options</string>
+    <string name="margins">Margins</string>
+    <string name="line_spacing">Line spacing</string>
+    <string name="paragraph_spacing">Paragraph spacing</string>
+    <string name="brightness">Brightness</string>
+    <string name="follows_phone">Follows phone</string>
+    <string name="justify">Justify text</string>
+    <string name="split_words">Split long words</string>
+    <string name="only_this_book">Only for this book</string>
+    <string name="only_this_book_detail">Other books keep your usual look</string>
+
+    <!-- You -->
+    <string name="opens_on">Library opens on</string>
+    <string name="carousel">Carousel</string>
+    <string name="grid">Grid</string>
+    <string name="theme">Theme</string>
+    <string name="midnight">Midnight</string>
+    <string name="ocean">Ocean</string>
+    <string name="forest">Forest</string>
+    <string name="paper">Paper</string>
+    <string name="sand">Sand</string>
+    <string name="reading">Reading</string>
+    <string name="reading_look">Reading look</string>
+    <string name="reading_look_detail">Used for every book that has no look of its own.</string>
+    <string name="volume_keys">Volume keys turn pages</string>
+    <string name="keep_awake">Keep screen on</string>
+    <string name="keep_awake_detail">Only while a book is open</string>
+    <string name="animate_turns">Page turn animation</string>
+    <string name="licences">Licences</string>
+    <string name="licences_readium">Books are opened with the Readium Kotlin Toolkit. Copyright 2024 Readium Foundation. All rights reserved. Used under the BSD 3-Clause licence.</string>
+</resources>

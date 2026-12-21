@@ -1,0 +1,70 @@
+package com.bookreader.app.data
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.bookreader.app.ui.AppTheme
+import com.bookreader.app.ui.PageTheme
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
+import kotlinx.serialization.json.Json
+
+enum class BookSort { RECENT, TITLE, AUTHOR, ADDED }
+enum class BookFont { LITERATA, INSTRUMENT_SERIF, FIGTREE, OPEN_DYSLEXIC }
+
+/** How a page looks. Brightness is null while it follows the phone. */
+@Serializable
+data class Look(
+    val size: Int = 19,
+    val theme: PageTheme = PageTheme.LIGHT,
+    val font: BookFont = BookFont.LITERATA,
+    val scroll: Boolean = false,
+    val margins: Float = 1f,
+    val lineSpacing: Float = 1.6f,
+    val paragraphSpacing: Float = 0f,
+    val brightness: Float? = null,
+    val justify: Boolean = false,
+    val splitWords: Boolean = true,
+) {
+    fun toJson(): String = json.encodeToString(serializer(), this)
+
+    companion object {
+        fun fromJson(text: String?): Look? = text?.let { runCatching { json.decodeFromString(serializer(), it) }.getOrNull() }
+    }
+}
+
+@Serializable
+data class AppSettings(
+    val opensOnGrid: Boolean = false,
+    val volumeKeys: Boolean = true,
+    val keepScreenOn: Boolean = true,
+    val animateTurns: Boolean = true,
+    val theme: AppTheme = AppTheme.MIDNIGHT,
+    val sort: BookSort = BookSort.RECENT,
+    val folders: List<String> = emptyList(),
+    @Transient val look: Look = Look(),
+)
+
+private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
+private val APP = stringPreferencesKey("app")
+private val LOOK = stringPreferencesKey("look")
+
+class Settings(private val store: DataStore<Preferences>) {
+    val flow: Flow<AppSettings> = store.data.map(::read)
+
+    suspend fun update(change: (AppSettings) -> AppSettings) {
+        store.edit {
+            val next = change(read(it))
+            it[APP] = json.encodeToString(AppSettings.serializer(), next)
+            it[LOOK] = next.look.toJson()
+        }
+    }
+
+    // Kept apart, so a damaged look cannot take the folder setting with it.
+    private fun read(stored: Preferences): AppSettings =
+        (stored[APP]?.let { runCatching { json.decodeFromString(AppSettings.serializer(), it) }.getOrNull() } ?: AppSettings())
+            .copy(look = Look.fromJson(stored[LOOK]) ?: Look())
+}
