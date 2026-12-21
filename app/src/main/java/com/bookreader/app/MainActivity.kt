@@ -1,5 +1,18 @@
 package com.bookreader.app
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import java.time.LocalDate
+import com.bookreader.app.you.TapsScreen
+import com.bookreader.app.you.StatsScreen
+import com.bookreader.app.you.BackupScreen
+import com.bookreader.app.notes.ReviewScreen
+import com.bookreader.app.notes.NotesScreen
+import com.bookreader.app.notes.ExportScreen
+import com.bookreader.app.notes.BookNotesScreen
+import com.bookreader.app.data.Note
+import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
+import android.widget.Toast
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.animation.fadeOut
@@ -73,6 +86,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 private const val CAROUSEL_BOOKS = 7
+private val TABS = listOf("library", "notes", "you")
 private val BOOK_FILES = arrayOf("application/epub+zip", "application/pdf", "application/octet-stream")
 
 class MainActivity : AppCompatActivity() {
@@ -135,6 +149,14 @@ class MainActivity : AppCompatActivity() {
         val search = { nav.navigate("search") }
         // One tap reads. A book whose file is gone goes to the page that can find it.
         val open = { book: Book -> if (book.missing) details(book) else read(book) }
+        val notes by app.books.notes().collectAsStateWithLifecycle(emptyList())
+        val days by app.books.days().collectAsStateWithLifecycle(emptyList())
+        val everything by app.books.watchEverything().collectAsStateWithLifecycle(books)
+        val today = LocalDate.now().toEpochDay()
+        val openNote = { note: Note ->
+            val book = books.firstOrNull { it.id == note.bookId }
+            if (book != null) if (book.missing) details(book) else startActivity(ReaderActivity.intent(this, note))
+        }
         val pages = rememberPagerState { 2 }
         val scope = rememberCoroutineScope()
         val route = nav.currentBackStackEntryAsState().value?.destination?.route
@@ -160,16 +182,66 @@ class MainActivity : AppCompatActivity() {
                     val busy by app.importer.looking.collectAsStateWithLifecycle()
                     AddBooksScreen(items, busy, chooseFolder, chooseFiles, { nav.popBackStack("library", false) }) { nav.popBackStack() }
                 }
-                composable("you") { YouScreen(settings, ::change, { nav.navigate("look") }) { nav.navigate("licences") } }
+                composable("notes") {
+                    NotesScreen(notes, everything, today, { nav.navigate("review") }, { id -> nav.navigate("notes/$id") }) { nav.navigate("export") }
+                }
+                composable("notes/{id}", listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                    val id = entry.arguments?.getLong("id")
+                    val book = everything.firstOrNull { it.id == id }
+                    if (book != null) BookNotesScreen(book, notes.filter { it.bookId == id }, openNote.takeUnless { book.removed }) { nav.popBackStack() }
+                }
+                composable("review") {
+                    ReviewScreen(notes, everything, today, { note, gap -> app.scope.launch { app.books.saveReview(note.id, today, gap) } }, openNote) { nav.popBackStack() }
+                }
+                composable("export") {
+                    ExportScreen(notes, everything, { to, text -> write(to, text) }) { nav.popBackStack() }
+                }
+                composable("you") { YouScreen(settings, days, ::change) { nav.navigate(it) } }
+                composable("stats") { StatsScreen(days, everything, settings, ::change) { nav.popBackStack() } }
+                composable("taps") { TapsScreen(settings, ::change) { nav.popBackStack() } }
+                composable("backup") { BackupWindow(settings) { nav.popBackStack() } }
                 composable("look") { GeneralLookScreen(settings, ::change) { nav.popBackStack() } }
                 composable("licences") { LicencesScreen { nav.popBackStack() } }
             }
-            if (books.isNotEmpty() && route in listOf("library", "you")) {
-                Tabs(route == "you", { if (route == "you") nav.popBackStack("library", false) else scope.launch { pages.animateScrollToPage(0) } }) {
-                    nav.navigate("you") { popUpTo("library"); launchSingleTop = true }
+            // Someone with no books yet can still reach a backup to restore.
+            if (route in TABS && (books.isNotEmpty() || everything.isNotEmpty() || route != "notes")) Tabs(route) { to ->
+                when {
+                    to != "library" -> nav.navigate(to) { popUpTo("library"); launchSingleTop = true }
+                    route == "library" -> scope.launch { pages.animateScrollToPage(0) }
+                    else -> nav.popBackStack("library", false)
                 }
             }
         }
+    }
+
+    private fun write(to: Uri, text: String) {
+        app.scope.launch(Dispatchers.IO) {
+            val ok = runCatching { contentResolver.openOutputStream(to, "wt")!!.use { it.write(text.toByteArray()) } }.isSuccess
+            withContext(Dispatchers.Main) { Toast.makeText(app, if (ok) R.string.saved else R.string.save_failed, Toast.LENGTH_LONG).show() }
+        }
+    }
+
+    @Composable
+    private fun BackupWindow(settings: AppSettings, onBack: () -> Unit) {
+        var message by rememberSaveable { mutableStateOf<Int?>(null) }
+        val save = rememberLauncherForActivityResult(CreateDocument("application/json")) { to ->
+            if (to != null) {
+                // Without this the file could be written only now, not again later. Some places do not offer it.
+                runCatching { contentResolver.takePersistableUriPermission(to, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+                app.scope.launch(Dispatchers.Main) { message = if (app.backups.save(to)) R.string.saved else R.string.save_failed }
+            }
+        }
+        val restore = rememberLauncherForActivityResult(OpenDocument()) { from ->
+            if (from != null) app.scope.launch(Dispatchers.Main) {
+                message = if (app.backups.restore(from)) R.string.restored else R.string.not_a_backup
+                app.importer.checkFolders(show = false)
+            }
+        }
+        val name = stringResource(R.string.backup_file)
+        BackupScreen(settings, message?.let { stringResource(it) }, { save.launch(name) }, { restore.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }, {
+            message = null
+            change { it.copy(backupUri = null) }
+        }, onBack)
     }
 
     @Composable
@@ -183,14 +255,14 @@ class MainActivity : AppCompatActivity() {
 }
 
 @Composable
-private fun Tabs(you: Boolean, onLibrary: () -> Unit, onYou: () -> Unit) = Column {
+private fun Tabs(at: String?, onGo: (String) -> Unit) = Column {
     HorizontalDivider(color = Palette.line)
     Row(Modifier.fillMaxWidth().selectableGroup()) {
-        listOf(Triple(R.string.library, Glyph.BOOKS, onLibrary), Triple(R.string.you, Glyph.PERSON, onYou)).forEachIndexed { i, (name, glyph, go) ->
-            val on = (i == 1) == you
+        listOf(R.string.library to Glyph.BOOKS, R.string.notes to Glyph.NOTE, R.string.you to Glyph.PERSON).forEachIndexed { i, (name, glyph) ->
+            val on = at == TABS[i]
             val tint = if (on) Palette.accent else Palette.quiet
             Column(
-                Modifier.weight(1f).selectable(on, role = Role.Tab, onClick = go).heightIn(min = 64.dp),
+                Modifier.weight(1f).selectable(on, role = Role.Tab) { onGo(TABS[i]) }.heightIn(min = 64.dp),
                 Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
             ) {
                 Glyph(glyph, null, tint = tint)

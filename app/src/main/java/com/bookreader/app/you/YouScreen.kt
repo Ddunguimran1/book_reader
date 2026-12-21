@@ -1,5 +1,21 @@
 package com.bookreader.app.you
 
+import java.time.LocalDate
+import com.bookreader.app.ui.QuietButton
+import com.bookreader.app.ui.PrimaryButton
+import com.bookreader.app.notes.streak
+import com.bookreader.app.data.TapAction
+import com.bookreader.app.data.ReadingDay
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -43,20 +59,72 @@ private val AppTheme.label
     }
 
 @Composable
-fun YouScreen(settings: AppSettings, onChange: ((AppSettings) -> AppSettings) -> Unit, onLook: () -> Unit, onLicences: () -> Unit) =
+fun YouScreen(settings: AppSettings, days: List<ReadingDay>, onChange: ((AppSettings) -> AppSettings) -> Unit, go: (String) -> Unit) =
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Text(stringResource(R.string.you), Modifier.padding(top = 15.dp, bottom = 12.dp).semantics { heading() }, style = Type.title)
-        Heading(stringResource(R.string.opens_on), Modifier.padding(vertical = 8.dp))
+        val today = LocalDate.now()
+        val week = readingTime(days, Period.WEEK, today)
+        val row = streak(days, today.toEpochDay())
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Palette.raised).clickable(role = Role.Button) { go("stats") }.padding(18.dp)) {
+            Text(duration(week.total), style = Type.heading)
+            val read = stringResource(R.string.last_7_days)
+            Text(if (settings.countStreaks && row > 0) read + " · " + pluralStringResource(R.plurals.in_a_row, row, row) else read, Modifier.padding(bottom = 14.dp), style = Type.small, color = Palette.quiet)
+            Bars(week.bars)
+        }
+        SettingRow(stringResource(R.string.reading_stats), Modifier.padding(top = 8.dp)) { go("stats") }
+        SettingRow(stringResource(R.string.backup), value = stringResource(if (settings.backupUri == null) R.string.off else R.string.on)) { go("backup") }
+        SettingRow(stringResource(R.string.reading_look), value = stringResource(settings.look.font.label)) { go("look") }
+        SettingRow(stringResource(R.string.taps)) { go("taps") }
+        Heading(stringResource(R.string.opens_on), Modifier.padding(top = 20.dp, bottom = 8.dp))
         SegmentedChoice(listOf(false to stringResource(R.string.carousel), true to stringResource(R.string.grid)), settings.opensOnGrid) { on -> onChange { it.copy(opensOnGrid = on) } }
         Heading(stringResource(R.string.theme), Modifier.padding(top = 24.dp, bottom = 4.dp))
         Swatches(AppTheme.entries, settings.theme, 3, { Triple(it.label, it.bg, it.ink) }) { theme -> onChange { it.copy(theme = theme) } }
-        Heading(stringResource(R.string.reading), Modifier.padding(top = 16.dp))
-        SettingRow(stringResource(R.string.reading_look), value = stringResource(settings.look.font.label), onClick = onLook)
+        SettingRow(stringResource(R.string.licences), Modifier.padding(top = 24.dp, bottom = 24.dp)) { go("licences") }
+    }
+
+private val TapAction.label
+    get() = when (this) {
+        TapAction.BACK -> R.string.tap_back
+        TapAction.NEXT -> R.string.tap_next
+        TapAction.CONTROLS -> R.string.tap_controls
+        TapAction.NOTHING -> R.string.tap_nothing
+    }
+
+@Composable
+fun TapsScreen(settings: AppSettings, onChange: ((AppSettings) -> AppSettings) -> Unit, onBack: () -> Unit) = Column(Modifier.fillMaxSize()) {
+    BackHeader(stringResource(R.string.taps), onBack)
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+        val actions = TapAction.entries.map { it to stringResource(it.label) }
+        Heading(stringResource(R.string.left_side), Modifier.padding(vertical = 8.dp))
+        SegmentedChoice(actions, settings.leftTap) { to -> onChange { it.copy(leftTap = to) } }
+        Heading(stringResource(R.string.right_side), Modifier.padding(top = 18.dp, bottom = 8.dp))
+        SegmentedChoice(actions, settings.rightTap) { to -> onChange { it.copy(rightTap = to) } }
+        Text(stringResource(R.string.middle_detail), Modifier.padding(vertical = 12.dp), style = Type.small, color = Palette.quiet)
+        ToggleRow(stringResource(R.string.swipe_notes), settings.swipeUpNotes, stringResource(R.string.swipe_notes_detail)) { on -> onChange { it.copy(swipeUpNotes = on) } }
+        ToggleRow(stringResource(R.string.edge_brightness), settings.edgeBrightness) { on -> onChange { it.copy(edgeBrightness = on) } }
         ToggleRow(stringResource(R.string.volume_keys), settings.volumeKeys) { on -> onChange { it.copy(volumeKeys = on) } }
         ToggleRow(stringResource(R.string.keep_awake), settings.keepScreenOn, stringResource(R.string.keep_awake_detail)) { on -> onChange { it.copy(keepScreenOn = on) } }
         ToggleRow(stringResource(R.string.animate_turns), settings.animateTurns) { on -> onChange { it.copy(animateTurns = on) } }
-        SettingRow(stringResource(R.string.licences), Modifier.padding(top = 24.dp, bottom = 24.dp), onClick = onLicences)
     }
+}
+
+/** [message] says how the last save or restore went. */
+@Composable
+fun BackupScreen(settings: AppSettings, message: String?, onSave: () -> Unit, onRestore: () -> Unit, onStop: () -> Unit, onBack: () -> Unit) = Column(Modifier.fillMaxSize()) {
+    BackHeader(stringResource(R.string.backup), onBack)
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+        Text(stringResource(R.string.backup_detail), Modifier.padding(bottom = 16.dp), color = Palette.quiet)
+        if (settings.backupUri != null) Text(
+            stringResource(R.string.last_saved, DateUtils.getRelativeTimeSpanString(settings.backedUpAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()),
+            Modifier.padding(bottom = 16.dp), style = Type.strong,
+        )
+        if (message != null) Text(message, Modifier.padding(bottom = 16.dp).semantics { liveRegion = LiveRegionMode.Polite }, color = Palette.accent)
+        PrimaryButton(stringResource(if (settings.backupUri == null) R.string.save_backup else R.string.save_backup_elsewhere), Modifier.fillMaxWidth(), onSave)
+        QuietButton(stringResource(R.string.restore_backup), Modifier.fillMaxWidth().padding(top = 10.dp), onRestore)
+        Text(stringResource(R.string.restore_detail), Modifier.padding(vertical = 14.dp), style = Type.small, color = Palette.quiet)
+        if (settings.backupUri != null) SettingRow(stringResource(R.string.stop_backup), detail = stringResource(R.string.stop_backup_detail), end = null, onClick = onStop)
+    }
+}
 
 @Composable
 fun GeneralLookScreen(settings: AppSettings, onChange: ((AppSettings) -> AppSettings) -> Unit, onBack: () -> Unit) = Column(Modifier.fillMaxSize()) {

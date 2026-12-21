@@ -1,5 +1,11 @@
 package com.bookreader.app.reader
 
+import org.readium.r2.navigator.Decoration
+import com.bookreader.app.notes.paint
+import com.bookreader.app.data.TapAction
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.tween
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.activity.compose.BackHandler
@@ -72,7 +78,16 @@ fun ReaderScreen(vm: ReaderViewModel, activity: ReaderActivity) {
     val leaving by activity.leaving.collectAsStateWithLifecycle()
     BackHandler { if (!vm.back()) activity.finish() }
 
-    Box(Modifier.fillMaxSize().background(look?.theme?.background ?: Palette.bg)) {
+    val gestures = Modifier.pageGestures(
+        // A page that scrolls keeps its own swipes; there only the strip at the bottom opens the notes.
+        swipes = { fromBottom ->
+            vm.app.value?.swipeUpNotes != false && vm.panel.value == Panel.NONE && !vm.selecting.value && vm.state.value is ReaderState.Ready &&
+                (vm.look.value?.scroll != true && (vm.engine as? PdfEngine)?.zoomed != true || fromBottom < 56.dp.toPx())
+        },
+        slides = { vm.app.value?.edgeBrightness == true && vm.panel.value == Panel.NONE && !vm.selecting.value },
+        onSwipeUp = { vm.show(Panel.NOTES) }, onSlide = activity::brighten, onSlideEnd = activity::keepBrightness,
+    )
+    Box(Modifier.fillMaxSize().background(look?.theme?.background ?: Palette.bg).then(gestures)) {
         when (val now = state) {
             ReaderState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             ReaderState.Failed -> CannotOpen(activity::finish)
@@ -85,11 +100,18 @@ fun ReaderScreen(vm: ReaderViewModel, activity: ReaderActivity) {
                             LaunchedEffect(engine) { vm.attach(engine) }
                             val app by vm.app.collectAsStateWithLifecycle()
                             val panel by vm.panel.collectAsStateWithLifecycle()
-                            PdfPages(engine, it.scroll, app?.animateTurns != false, panel == Panel.NONE, vm::toggleControls)
+                            PdfPages(engine, it.scroll, app?.animateTurns != false, panel == Panel.NONE, app?.leftTap ?: TapAction.BACK, app?.rightTap ?: TapAction.NEXT, vm::toggleControls)
                         }
                     }
                 }
                 ReaderPanels(vm, now, activity::finish)
+                val selecting by vm.selecting.collectAsStateWithLifecycle()
+                if (selecting) SelectionBar(vm, Modifier.align(Alignment.BottomCenter), activity::picked, activity, activity::letGo)
+                val footnote by vm.footnote.collectAsStateWithLifecycle()
+                footnote?.let { note ->
+                    BackHandler { vm.footnote.value = null }
+                    FootnoteSheet(note) { vm.footnote.value = null }
+                }
             }
         }
     }
@@ -151,6 +173,13 @@ private fun EpubPages(vm: ReaderViewModel, activity: ReaderActivity, book: EpubB
         }
     }
     LaunchedEffect(pages, look) { pages?.submitPreferences(look.toEpubPreferences()) }
+    val notes by vm.notes.collectAsStateWithLifecycle()
+    LaunchedEffect(pages, notes) {
+        pages?.applyDecorations(
+            notes.filter { it.quote != null }.mapNotNull { note -> parseLocator(note.position)?.let { Decoration(note.id.toString(), it, Decoration.Style.Highlight(note.color.paint.toArgb())) } },
+            HIGHLIGHTS,
+        )
+    }
 }
 
 /** Everything that can lie over the page. */
@@ -164,7 +193,10 @@ fun ReaderPanels(vm: ReaderViewModel, ready: ReaderState.Ready, onLeave: () -> U
         Panel.SEARCH -> BookSearchScreen(vm)
         Panel.LOOK -> LookSheet(vm)
         Panel.MORE -> MoreSheet(vm)
+        Panel.NOTES -> {}
+        Panel.NOTE -> NoteSheet(vm)
     }
+    AnimatedVisibility(panel == Panel.NOTES, enter = slideInVertically { it / 2 } + fadeIn(), exit = fadeOut(tween(90))) { BookNotesSheet(vm, ready.open is PdfBook) }
 }
 
 @Composable
@@ -229,6 +261,7 @@ private fun Controls(vm: ReaderViewModel, ready: ReaderState.Ready, onLeave: () 
             }
             tool(Glyph.LIST, if (pdf != null) R.string.bookmarks else R.string.contents, Panel.CONTENTS)
             if (ready.open.canSearch) tool(Glyph.SEARCH, R.string.search, Panel.SEARCH)
+            tool(Glyph.NOTE, R.string.notes, Panel.NOTES)
             if (pdf == null) tool(Glyph.TYPE, R.string.look, Panel.LOOK)
         }
     }

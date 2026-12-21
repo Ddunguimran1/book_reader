@@ -104,6 +104,8 @@ class PdfEngine(val book: PdfBook, position: String?) : ReaderEngine {
     val requests = MutableSharedFlow<Pair<Int, Boolean>>(extraBufferCapacity = 8)
     val page get() = here.value!!.position.toInt()
 
+    var zoomed = false
+
     fun showing(page: Int) { here.value = placeAt(page.coerceIn(0, last)) }
 
     /** Where the last turn was going, so quick turns add up even while the page is still moving. */

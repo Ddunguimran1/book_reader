@@ -1,5 +1,6 @@
 package com.bookreader.app.reader
 
+import com.bookreader.app.data.NoteColor
 import android.net.Uri
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.bookreader.app.data.Look
@@ -254,6 +255,54 @@ class ReaderViewModelTest {
         val between = book.publication.readingOrder[1].url().toString()
         assertEquals("a file with no chapter of its own continues the last one", 1, book.chapterAt(between, 0.0))
         assertEquals(2, book.chapterAt(book.chapters[2].part, 0.0))
+    }
+
+    @Test
+    fun `a highlight is stored at once and a written note when it closes`() {
+        val vm = reading()
+        act { engine.place.value = Place("a", 0.1) }
+        act { vm.mark("here", "marked words", "Chapter 1", NoteColor.GREEN, write = false) }
+        until { vm.notes.value.singleOrNull()?.quote == "marked words" }
+        assertEquals(Panel.NONE, vm.panel.value)
+
+        act { vm.show(Panel.NOTES); vm.edit(vm.notes.value[0]); vm.change { it.copy(text = "a thought") } }
+        act { vm.back() }
+        assertEquals("back to the list it was opened from", Panel.NOTES, vm.panel.value)
+        until { vm.notes.value.single().text == "a thought" }
+        act { vm.edit(vm.notes.value[0]); vm.deleteNote(vm.notes.value[0]) }
+        until { vm.notes.value.isEmpty() }
+    }
+
+    @Test
+    fun `leaving the app half way through a note keeps the words once`() {
+        val vm = reading()
+        act { engine.place.value = Place("a", 0.1) }
+        act { vm.mark(null, null, "Chapter 1", NoteColor.YELLOW, write = true); vm.change { it.copy(text = "half") } }
+        act { vm.paused() }
+        until { vm.notes.value.singleOrNull()?.text == "half" && vm.editing.value?.id != 0L }
+        act { vm.change { it.copy(text = "half and whole") }; vm.back() }
+        until { vm.notes.value.single().text == "half and whole" }
+        act { vm.mark(null, null, "Chapter 1", NoteColor.YELLOW, write = true) }
+        act { vm.back() }
+        assertEquals("an empty note leaves nothing behind", 1, vm.notes.value.size)
+    }
+
+    @Test
+    fun `reading time counts turns and forgives a phone left open`() {
+        var clock = 1_000_000L
+        val vm = ReaderViewModel(id, books, settings, { FakeBook() }, scope, now = { clock })
+        until { vm.state.value != ReaderState.Loading }
+        act { vm.attach(engine); engine.place.value = Place("a", 0.1); vm.resumed() }
+        clock += 60_000
+        act { engine.place.value = Place("b", 0.2) }
+        clock += 3_600_000
+        act { engine.place.value = Place("c", 1.0) }
+        clock += 30_000
+        act { vm.paused() }
+        clock += 500_000
+        act { engine.place.value = Place("a", 0.1) }
+        until { books.days().first().sumOf { it.millis } == 60_000L + 120_000 + 30_000 }
+        until { books.byId(id)!!.finishedAt != null }
     }
 
     @Test

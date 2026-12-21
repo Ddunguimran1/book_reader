@@ -2,6 +2,16 @@
 
 package com.bookreader.app.reader
 
+import org.readium.r2.shared.publication.Link
+import org.readium.r2.navigator.HyperlinkNavigator
+import org.readium.r2.navigator.DecorableNavigator
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filterNotNull
+import com.bookreader.app.data.TapAction
+import com.bookreader.app.data.Note
+import android.view.MenuItem
+import android.view.Menu
+import android.view.ActionMode
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -36,6 +46,8 @@ import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.util.AbsoluteUrl
 
+const val HIGHLIGHTS = "highlights"
+
 class ReaderActivity : AppCompatActivity(), EpubNavigatorFragment.Listener, EpubNavigatorFragment.PaginationListener {
     val vm: ReaderViewModel by viewModels {
         viewModelFactory {
@@ -64,6 +76,11 @@ class ReaderActivity : AppCompatActivity(), EpubNavigatorFragment.Listener, Epub
         // Pages are always rebuilt from the saved place, never from Android's copy of the old window.
         super.onCreate(null)
         setContent { BookReaderTheme { ReaderScreen(vm, this) } }
+        val at = intent.getStringExtra(AT)
+        if (savedInstanceState == null && at != null) lifecycleScope.launch {
+            vm.place.filterNotNull().first()
+            vm.jump(at, intent.getDoubleExtra(PERCENT, 0.0))
+        }
         lifecycleScope.launch {
             combine(vm.app, vm.look, vm.panel) { app, look, panel -> Triple(app?.keepScreenOn == true, look, panel) }.collect { (awake, look, panel) ->
                 if (awake) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -77,10 +94,38 @@ class ReaderActivity : AppCompatActivity(), EpubNavigatorFragment.Listener, Epub
         }
     }
 
+    /** Keeps Android's selection but not its menu: ours is the bar at the bottom. */
+    private val selection = object : ActionMode.Callback {
+        override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean { menu.clear(); vm.selecting.value = true; return true }
+        override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean { menu.clear(); return true }
+        override fun onActionItemClicked(mode: ActionMode, item: MenuItem) = false
+        override fun onDestroyActionMode(mode: ActionMode) { vm.selecting.value = false }
+    }
+
+    suspend fun picked(): Locator? = attached?.currentSelection()?.locator
+
+    fun letGo() { attached?.clearSelection(); vm.selecting.value = false }
+
+    override fun onStart() { super.onStart(); vm.resumed() }
+
+    override fun onStop() {
+        super.onStop()
+        vm.paused()
+        app.scope.launch { app.backups.saveIfDue() }
+    }
+
+    /** Follows the finger at once; [keepBrightness] stores it when the finger lifts. */
+    fun brighten(by: Float) {
+        window.attributes = window.attributes.apply { screenBrightness = ((screenBrightness.takeIf { it >= 0 } ?: 0.5f) + by).coerceIn(0.01f, 1f) }
+    }
+
+    fun keepBrightness() { vm.look.value?.let { vm.changeLook(it.copy(brightness = window.attributes.screenBrightness)) } }
+
     /** Must run before the page fragment is created. */
     fun prepare(book: EpubBook, start: Locator?, look: com.bookreader.app.data.Look) {
         supportFragmentManager.fragmentFactory = EpubNavigatorFactory(book.publication).createFragmentFactory(
-            initialLocator = start, initialPreferences = look.toEpubPreferences(), listener = this, paginationListener = this, configuration = bookFonts(),
+            initialLocator = start, initialPreferences = look.toEpubPreferences(), listener = this, paginationListener = this,
+            configuration = bookFonts().apply { selectionActionModeCallback = selection },
         )
     }
 
@@ -91,12 +136,46 @@ class ReaderActivity : AppCompatActivity(), EpubNavigatorFragment.Listener, Epub
         pages.addInputListener(object : InputListener {
             override fun onTap(event: TapEvent): Boolean {
                 // With something open over the page, the first tap only puts it away.
+                if (vm.panel.value == Panel.NONE && !turnsAsUsual()) return sideTap(pages, event, animate())
                 if (vm.panel.value == Panel.NONE && DirectionalNavigationAdapter(pages, animatedTransition = animate()).onTap(event)) return true
                 vm.toggleControls()
                 return true
             }
         })
+        pages.addDecorationListener(HIGHLIGHTS, object : DecorableNavigator.Listener {
+            override fun onDecorationActivated(event: DecorableNavigator.OnActivatedEvent): Boolean {
+                vm.notes.value.firstOrNull { it.id.toString() == event.decoration.id }?.let(vm::edit)
+                return true
+            }
+        })
         vm.attach(EpubEngine(book, pages, atEnd, lifecycleScope, animate))
+    }
+
+    private fun turnsAsUsual() = vm.app.value.let { it == null || it.leftTap == TapAction.BACK && it.rightTap == TapAction.NEXT }
+
+    private fun sideTap(pages: EpubNavigatorFragment, event: TapEvent, animate: Boolean): Boolean {
+        val width = pages.publicationView.width
+        val app = vm.app.value
+        val action = when {
+            vm.look.value?.scroll == true || app == null -> TapAction.CONTROLS
+            event.point.x < width * 0.3f -> app.leftTap
+            event.point.x > width * 0.7f -> app.rightTap
+            else -> TapAction.CONTROLS
+        }
+        when (action) {
+            TapAction.BACK -> pages.goBackward(animate)
+            TapAction.NEXT -> pages.goForward(animate)
+            TapAction.CONTROLS -> vm.toggleControls()
+            TapAction.NOTHING -> {}
+        }
+        return true
+    }
+
+    /** A footnote opens over the page. Any other link is followed, with a way back. */
+    override fun shouldFollowInternalLink(link: Link, context: HyperlinkNavigator.LinkContext?): Boolean {
+        if (context is HyperlinkNavigator.FootnoteContext) { vm.footnote.value = context.noteContent; return false }
+        vm.leave()
+        return true
     }
 
     override fun onPageChanged(pageIndex: Int, totalPages: Int, locator: Locator) {
@@ -120,7 +199,10 @@ class ReaderActivity : AppCompatActivity(), EpubNavigatorFragment.Listener, Epub
 
     companion object {
         private const val BOOK = "book"
+        private const val AT = "at"
+        private const val PERCENT = "percent"
         fun intent(context: Context, bookId: Long) = Intent(context, ReaderActivity::class.java).putExtra(BOOK, bookId)
+        fun intent(context: Context, note: Note) = intent(context, note.bookId).putExtra(AT, note.position).putExtra(PERCENT, note.percent)
     }
 }
 

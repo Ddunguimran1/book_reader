@@ -12,6 +12,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
 
+/** What a tap on one side of the page does. The middle always shows the controls, so there is always a way out. */
+enum class TapAction { BACK, NEXT, CONTROLS, NOTHING }
 enum class BookSort { RECENT, TITLE, AUTHOR, ADDED }
 enum class BookFont { LITERATA, INSTRUMENT_SERIF, FIGTREE, OPEN_DYSLEXIC }
 
@@ -45,6 +47,14 @@ data class AppSettings(
     val theme: AppTheme = AppTheme.MIDNIGHT,
     val sort: BookSort = BookSort.RECENT,
     val folders: List<String> = emptyList(),
+    val leftTap: TapAction = TapAction.BACK,
+    val rightTap: TapAction = TapAction.NEXT,
+    val swipeUpNotes: Boolean = true,
+    val edgeBrightness: Boolean = false,
+    val countStreaks: Boolean = true,
+    /** The file the reader chose for backups, and when it was last written. */
+    val backupUri: String? = null,
+    val backedUpAt: Long = 0,
     @Transient val look: Look = Look(),
 )
 

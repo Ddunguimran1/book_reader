@@ -32,6 +32,9 @@ enum class Glyph(path: String, filled: Boolean = false, mirrored: Boolean = fals
     FOLDER("M3 6h7l2 3h9v11H3z"),
     TYPE("M4 19L10 5l6 14M6 14h8M17 19v-7M20 12v7"),
     MORE("M5 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2zM12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2zM19 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2z", filled = true),
+    NOTE("M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"),
+    COPY("M9 9h11v11H9zM5 15H4V4h11v1"),
+    SHARE("M12 15V4M8 8l4-4 4 4M5 13v7h14v-7"),
     CHECK("M5 12l5 5L20 7"),
     TRASH("M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"),
     ;

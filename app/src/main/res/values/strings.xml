@@ -109,6 +109,68 @@
     <string name="leave_title">Open this link in your browser?</string>
     <string name="leave_open">Open</string>
 
+    <!-- Notes -->
+    <string name="notes">Notes</string>
+    <string name="note">Note</string>
+    <string name="yellow">Yellow</string>
+    <string name="green">Green</string>
+    <string name="blue">Blue</string>
+    <string name="pink">Pink</string>
+    <string name="copy">Copy</string>
+    <string name="share">Share</string>
+    <string name="edit_note">Edit note</string>
+    <string name="note_on_page">Write a note on this page</string>
+    <string name="percent_place">At %d%%</string>
+    <plurals name="n_notes">
+        <item quantity="one">%d note</item>
+        <item quantity="other">%d notes</item>
+    </plurals>
+    <string name="no_notes_book">Hold a word on the page to highlight it, or write about the page you are on.</string>
+    <string name="no_notes_pdf">Notes on this PDF will show here.</string>
+    <string name="your_thought">Your thought</string>
+    <string name="tags">Tags, separated by spaces</string>
+    <string name="save_note">Save note</string>
+    <string name="delete">Delete</string>
+    <string name="footnote">Footnote</string>
+    <string name="no_notes_yet">No notes yet</string>
+    <string name="no_notes_yet_detail">Hold a word while reading to highlight it, or swipe up on a page to write a note.</string>
+    <string name="todays_review">Today’s review</string>
+    <plurals name="look_back">
+        <item quantity="one">%d to look back on</item>
+        <item quantity="other">%d to look back on</item>
+    </plurals>
+    <string name="start">Start</string>
+    <string name="by_book">By book</string>
+    <string name="in_all">%d in all</string>
+    <string name="last_one">Last one %s</string>
+    <string name="all_n">All %d</string>
+    <string name="with_notes">With notes</string>
+    <string name="book_gone">This book is no longer in your library. Its notes are kept.</string>
+    <string name="daily_review">Daily review</string>
+    <string name="n_of_n">%1$d of %2$d</string>
+    <string name="you_marked">You marked this %s</string>
+    <string name="open_in_book">Open in book</string>
+    <string name="less_often">Show less often</string>
+    <string name="next">Next</string>
+    <string name="review_done">That’s all for today</string>
+    <string name="review_done_detail">More highlights come back tomorrow.</string>
+    <string name="done">Done</string>
+    <string name="export_notes">Export notes</string>
+    <string name="save_as">Save as</string>
+    <string name="markdown">Markdown</string>
+    <string name="markdown_detail">Works with Obsidian and most note apps</string>
+    <string name="plain_text">Plain text</string>
+    <string name="plain_text_detail">Opens anywhere</string>
+    <string name="csv">Spreadsheet (CSV)</string>
+    <string name="csv_detail">One highlight per row</string>
+    <string name="include_thoughts">Include what I wrote</string>
+    <plurals name="export_n">
+        <item quantity="one">Export %d note</item>
+        <item quantity="other">Export %d notes</item>
+    </plurals>
+    <string name="saved">Saved</string>
+    <string name="save_failed">It could not be saved there. Try another place.</string>
+
     <!-- Look -->
     <string name="look">Look</string>
     <string name="text_size">Text size</string>
@@ -148,7 +210,59 @@
     <string name="forest">Forest</string>
     <string name="paper">Paper</string>
     <string name="sand">Sand</string>
-    <string name="reading">Reading</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+    <string name="today">Today</string>
+    <string name="n_min">%d min</string>
+    <string name="n_h_min">%1$d h %2$d min</string>
+    <string name="last_7_days">read in the last 7 days</string>
+    <plurals name="in_a_row">
+        <item quantity="one">%d day in a row</item>
+        <item quantity="other">%d days in a row</item>
+    </plurals>
+    <string name="reading_stats">Reading stats</string>
+    <string name="week">Week</string>
+    <string name="month">Month</string>
+    <string name="year">Year</string>
+    <string name="about_a_day">About %s a day</string>
+    <string name="nothing_read">Nothing read yet in this time</string>
+    <string name="days_ago_30">30 days ago</string>
+    <string name="where_time_went">Where the time went</string>
+    <string name="current_streak">current streak</string>
+    <plurals name="n_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <plurals name="n_books">
+        <item quantity="one">%d book</item>
+        <item quantity="other">%d books</item>
+    </plurals>
+    <string name="finished_in">finished in %s</string>
+    <string name="count_streaks">Count streaks</string>
+    <string name="stats_private">Counted on this phone and never sent anywhere.</string>
+    <string name="backup">Backup</string>
+    <string name="backup_file" translatable="false">Book Reader backup.json</string>
+    <string name="backup_detail">Your places, bookmarks, notes, reading time and settings go into one file. Save it on this phone or in Google Drive; the app then keeps that file up to date after you read. Book files are not included.</string>
+    <string name="last_saved">Last saved %s</string>
+    <string name="save_backup">Save a backup</string>
+    <string name="save_backup_elsewhere">Save a new backup</string>
+    <string name="restore_backup">Restore from a backup</string>
+    <string name="restore_detail">Restoring adds to what is here and never deletes your notes. Your settings change to the ones in the backup.</string>
+    <string name="restored">Restored. Books not on this phone show “File not found” until you add their files.</string>
+    <string name="not_a_backup">That file is not a backup from this app, or it is damaged. Nothing was changed.</string>
+    <string name="stop_backup">Stop updating this file</string>
+    <string name="stop_backup_detail">The file stays where it is</string>
+    <string name="taps">Taps and buttons</string>
+    <string name="left_side">Tap the left side</string>
+    <string name="right_side">Tap the right side</string>
+    <string name="tap_back">Back</string>
+    <string name="tap_next">Next</string>
+    <string name="tap_controls">Controls</string>
+    <string name="tap_nothing">Nothing</string>
+    <string name="middle_detail">A tap in the middle always shows the controls.</string>
+    <string name="swipe_notes">Swipe up for notes</string>
+    <string name="swipe_notes_detail">When a book scrolls, swipe up from the bottom edge</string>
+    <string name="edge_brightness">Slide on the left edge for brightness</string>
     <string name="reading_look">Reading look</string>
     <string name="reading_look_detail">Used for every book that has no look of its own.</string>
     <string name="volume_keys">Volume keys turn pages</string>

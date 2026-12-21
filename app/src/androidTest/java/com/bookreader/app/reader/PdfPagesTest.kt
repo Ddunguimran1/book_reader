@@ -1,5 +1,6 @@
 package com.bookreader.app.reader
 
+import com.bookreader.app.data.TapAction
 import android.graphics.pdf.PdfDocument
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.geometry.Offset
@@ -30,8 +31,18 @@ class PdfPagesTest {
         return PdfEngine(PdfBook(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)), start)
     }
 
-    private fun show(engine: PdfEngine, bare: Boolean = true) = compose.setContent { BookReaderTheme { PdfPages(engine, false, true, bare) {} } }
+    private fun show(engine: PdfEngine, bare: Boolean = true, left: TapAction = TapAction.BACK, right: TapAction = TapAction.NEXT) = compose.setContent { BookReaderTheme { PdfPages(engine, false, true, bare, left, right) {} } }
     private fun tapRight() = compose.onNodeWithTag("pdf").performTouchInput { down(Offset(width * 0.9f, height / 2f)); up() }
+
+    @Test
+    fun `the sides do what the reader chose`() {
+        val engine = engine(6, "2")
+        show(engine, left = TapAction.NEXT, right = TapAction.NOTHING)
+        compose.waitUntil(5000) { engine.place.value?.position == "2" }
+        tapRight()
+        compose.onNodeWithTag("pdf").performTouchInput { down(Offset(width * 0.1f, height / 2f)); up() }
+        compose.waitUntil(5000) { engine.place.value?.position == "3" }
+    }
 
     @Test
     fun `a saved page past the end opens the last page`() {

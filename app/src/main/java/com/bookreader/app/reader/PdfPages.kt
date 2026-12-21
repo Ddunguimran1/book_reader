@@ -1,5 +1,6 @@
 package com.bookreader.app.reader
 
+import com.bookreader.app.data.TapAction
 import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.unit.LayoutDirection
@@ -77,7 +78,7 @@ private class Zoom {
 }
 
 @Composable
-fun PdfPages(engine: PdfEngine, scroll: Boolean, animate: Boolean, bare: Boolean, onMiddleTap: () -> Unit) {
+fun PdfPages(engine: PdfEngine, scroll: Boolean, animate: Boolean, bare: Boolean, left: TapAction, right: TapAction, onMiddleTap: () -> Unit) {
     val zoom = remember { Zoom() }
     val book = engine.book
     val list = rememberLazyListState(engine.page)
@@ -85,14 +86,16 @@ fun PdfPages(engine: PdfEngine, scroll: Boolean, animate: Boolean, bare: Boolean
     val middle by rememberUpdatedState(onMiddleTap)
     val scrolls by rememberUpdatedState(scroll)
     val turnsByTap by rememberUpdatedState(bare && !scroll)
+    val leftDoes by rememberUpdatedState(left)
+    val rightDoes by rememberUpdatedState(right)
 
-    /** -1 to go back, 1 to go on, 0 when a tap there does something else. */
-    fun sideTap(x: Float, width: Int) = when {
-        !turnsByTap || zoom.by > 1.01f -> 0
-        x < width * 0.3f -> -1
-        x > width * 0.7f -> 1
-        else -> 0
-    }
+    /** What a tap there does, or null when it shows the controls or zooms. */
+    fun sideTap(x: Float, width: Int): TapAction? = when {
+        !turnsByTap || zoom.by > 1.01f -> null
+        x < width * 0.3f -> leftDoes
+        x > width * 0.7f -> rightDoes
+        else -> null
+    }?.takeIf { it != TapAction.CONTROLS }
 
     LaunchedEffect(scroll, animate) {
         // Switching between turning and scrolling keeps the page.
@@ -109,6 +112,7 @@ fun PdfPages(engine: PdfEngine, scroll: Boolean, animate: Boolean, bare: Boolean
             }
         }
     }
+    LaunchedEffect(Unit) { snapshotFlow { zoom.by > 1.01f }.collect { engine.zoomed = it } }
     LaunchedEffect(scroll) {
         snapshotFlow {
             when {
@@ -151,22 +155,22 @@ fun PdfPages(engine: PdfEngine, scroll: Boolean, animate: Boolean, bare: Boolean
                     var tap = sideTap(down.position.x, size.width)
                     do {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
-                        if (event.changes.size > 1 || (event.changes[0].position - down.position).getDistance() > viewConfiguration.touchSlop) tap = 0
-                        if (event.changes[0].uptimeMillis - down.uptimeMillis > viewConfiguration.longPressTimeoutMillis) tap = 0
+                        if (event.changes.size > 1 || (event.changes[0].position - down.position).getDistance() > viewConfiguration.touchSlop) tap = null
+                        if (event.changes[0].uptimeMillis - down.uptimeMillis > viewConfiguration.longPressTimeoutMillis) tap = null
                     } while (event.changes.any { it.pressed })
-                    if (tap < 0) engine.previous() else if (tap > 0) engine.next()
+                    if (tap == TapAction.BACK) engine.previous() else if (tap == TapAction.NEXT) engine.next()
                 }
             }
             .pointerInput(Unit) {
                 detectTapGestures(
                     onDoubleTap = {
-                        if (sideTap(it.x, size.width) != 0) return@detectTapGestures
+                        if (sideTap(it.x, size.width) != null) return@detectTapGestures
                         if (zoom.by > 1.01f) { zoom.shift = Offset.Zero; zoom.by = 1f } else zoom.set(2.5f, Offset(size.width / 2 - it.x, size.height / 2 - it.y) * 1.5f, size)
                         zoom.settled = zoom.by
                     },
                     onTap = {
-                        if (sideTap(it.x, size.width) == 0) when {
-                            !turnsByTap || it.x in size.width * 0.3f..size.width * 0.7f -> middle()
+                        if (sideTap(it.x, size.width) == null) when {
+                            !turnsByTap || zoom.by <= 1.01f || it.x in size.width * 0.3f..size.width * 0.7f -> middle()
                             it.x < size.width * 0.3f -> engine.previous()
                             else -> engine.next()
                         }

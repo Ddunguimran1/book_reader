@@ -1,5 +1,10 @@
 package com.bookreader.app.reader
 
+import kotlinx.coroutines.CancellationException
+import android.util.Log
+import java.time.LocalDate
+import com.bookreader.app.data.NoteColor
+import com.bookreader.app.data.Note
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bookreader.app.data.AppSettings
@@ -33,10 +38,11 @@ sealed interface ReaderState {
     data class Ready(val book: Book, val open: OpenBook) : ReaderState
 }
 
-enum class Panel { NONE, CONTROLS, CONTENTS, SEARCH, LOOK, MORE }
+enum class Panel { NONE, CONTROLS, CONTENTS, SEARCH, LOOK, MORE, NOTES, NOTE }
 
 data class SearchState(val query: String = "", val running: Boolean = false, val matches: List<Match> = emptyList(), val more: Boolean = false)
 
+private const val MOST_ON_A_PAGE = 2 * 60 * 1000L
 private const val MOST_MATCHES = 500
 private const val FORGET_AFTER = 10
 
@@ -94,7 +100,16 @@ class ReaderViewModel(
             }
         }
         // One writer, so an older place can never land on top of a newer one.
-        saveScope.launch { for (place in unsaved) books.savePosition(bookId, place.position, place.percent, now()) }
+        saveScope.launch {
+            for (place in unsaved) try {
+                books.savePosition(bookId, place.position, place.percent, now())
+                if (place.percent >= 1.0) books.markFinished(bookId, now())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) { // One failed write must not stop the later ones.
+                Log.e("BookReader", "Could not save the place", e)
+            }
+        }
     }
 
     /** Called when the pages are on screen, and again after the phone is turned. */
@@ -108,6 +123,7 @@ class ReaderViewModel(
     private fun moved(to: Place) {
         val from = current.value
         current.value = to
+        if (from != null && from.position != to.position) countTime()
         // Reading on from the new place means the old one is no longer wanted.
         if (from != null && to.step - from.step in 0.0001..3.0 && ++turnsSince >= FORGET_AFTER) origin.value = null
         if (from != null && from.position != to.position) pace.turned(now(), to.step - from.step)
@@ -129,6 +145,8 @@ class ReaderViewModel(
             Panel.CONTROLS -> Panel.NONE
             Panel.CONTENTS, Panel.SEARCH, Panel.LOOK -> Panel.CONTROLS
             Panel.MORE -> Panel.LOOK
+            Panel.NOTES -> Panel.NONE
+            Panel.NOTE -> { finishNote(); noteFrom }
         }
         shown.value = up
         return true
@@ -153,9 +171,73 @@ class ReaderViewModel(
     }
 
     /** Several jumps in a row still lead back to the page that was being read. */
-    private fun leave() {
+    fun leave() {
         if (origin.value == null || turnsSince > 0) origin.value = current.value
         turnsSince = 0
+    }
+
+    val notes: StateFlow<List<Note>> = books.notes(bookId).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** True while words on the page are selected. */
+    val selecting = MutableStateFlow(false)
+    val footnote = MutableStateFlow<String?>(null)
+
+    /** The note being written. Not stored until it is closed or the app is left. */
+    private val draft = MutableStateFlow<Note?>(null)
+    val editing = draft.asStateFlow()
+    private var noteFrom = Panel.NONE
+
+    /** Marks [quote], or the whole page when it is null. [place] is how the reader will find it again: a chapter or page. */
+    fun mark(position: String?, quote: String?, place: String, color: NoteColor, write: Boolean) {
+        val at = current.value ?: return
+        val note = Note(bookId = bookId, position = position ?: at.position, percent = at.percent, place = place, quote = quote, color = color, createdAt = now())
+        if (write) edit(note) else keep { books.insert(note) }
+    }
+
+    fun edit(note: Note) {
+        noteFrom = if (shown.value == Panel.NOTES) Panel.NOTES else Panel.NONE
+        draft.value = note
+        shown.value = Panel.NOTE
+    }
+
+    fun change(how: (Note) -> Note) { draft.update { it?.let(how) } }
+
+    private fun finishNote() {
+        val note = draft.value ?: return
+        draft.value = null
+        keep { store(note) }
+    }
+
+    /** Closing never loses words: there is no way to leave a note unsaved except to delete it. */
+    private suspend fun store(note: Note): Long = when {
+        note.quote == null && note.text.isBlank() -> { books.deleteNote(note.id); 0 }
+        note.id == 0L -> books.insert(note)
+        else -> { if (note != notes.value.firstOrNull { it.id == note.id }) books.update(note.copy(changedAt = now())); note.id }
+    }
+
+    fun deleteNote(note: Note) {
+        draft.value = null
+        if (shown.value == Panel.NOTE) shown.value = noteFrom
+        keep { books.deleteNote(note.id) }
+    }
+
+    private var since: Long? = null
+
+    fun resumed() { since = now() }
+
+    fun paused() {
+        countTime()
+        since = null
+        val note = draft.value ?: return
+        if (note.quote != null || note.text.isNotBlank()) keep { val id = store(note); draft.update { if (it?.createdAt == note.createdAt) it.copy(id = id) else it } }
+    }
+
+    /** Adds the time since the last turn. A phone left lying open counts for two minutes at most. */
+    private fun countTime() {
+        val from = since ?: return
+        val spent = (now() - from).coerceIn(0, MOST_ON_A_PAGE)
+        since = now()
+        if (spent > 0) keep { books.addTime(bookId, LocalDate.now().toEpochDay(), spent) }
     }
 
     fun toggleBookmark(label: String) {

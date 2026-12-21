@@ -1,5 +1,10 @@
 package com.bookreader.app.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -176,7 +181,7 @@ fun ProgressLine(percent: Double, modifier: Modifier = Modifier) = Box(modifier.
 
 /** A panel over the page. Touching outside closes it. */
 @Composable
-fun BottomSheet(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) = Box(Modifier.fillMaxSize(), Alignment.BottomCenter) {
+fun BottomSheet(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) = Box(Modifier.fillMaxSize().imePadding(), Alignment.BottomCenter) {
     Spacer(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClickLabel = stringResource(R.string.close), onClick = onClose))
     Column(
         Modifier.widthIn(max = 560.dp).fillMaxWidth().layoutAtMost(0.75f)
@@ -184,7 +189,14 @@ fun BottomSheet(title: String, onClose: () -> Unit, content: @Composable ColumnS
             .clickable(remember { MutableInteractionSource() }, null, enabled = false) {}
             .semantics { paneTitle = title }.navigationBarsPadding().padding(horizontal = 20.dp),
     ) {
-        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        val close by rememberUpdatedState(onClose)
+        Row(
+            Modifier.pointerInput(Unit) {
+                var pulled = 0f
+                detectVerticalDragGestures({ pulled = 0f }, { if (pulled > 40.dp.toPx()) close() }) { _, by -> pulled += by }
+            }.padding(top = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(title, Modifier.weight(1f).semantics { heading() }, style = Type.heading)
             GlyphButton(Glyph.CLOSE, stringResource(R.string.close), onClick = onClose)
         }

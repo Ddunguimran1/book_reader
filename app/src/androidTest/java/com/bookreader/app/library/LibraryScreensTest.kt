@@ -1,5 +1,16 @@
 package com.bookreader.app.library
 
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import com.bookreader.app.you.TapsScreen
+import com.bookreader.app.you.StatsScreen
+import com.bookreader.app.notes.ReviewScreen
+import com.bookreader.app.notes.NotesScreen
+import com.bookreader.app.notes.BookNotesScreen
+import com.bookreader.app.data.TapAction
+import com.bookreader.app.data.ReadingDay
+import com.bookreader.app.data.NoteColor
+import com.bookreader.app.data.Note
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -166,7 +177,7 @@ class LibraryScreensTest {
     @Test
     fun `picking a theme saves it`() {
         var settings = AppSettings()
-        show { YouScreen(settings, { settings = it(settings) }, {}, {}) }
+        show { YouScreen(settings, emptyList(), { settings = it(settings) }) {} }
         compose.onNodeWithText("Paper").performScrollTo().performClick()
         assertEquals(AppTheme.PAPER, settings.theme)
     }
@@ -200,10 +211,60 @@ class LibraryScreensTest {
     }
 
     @Test
-    fun `every switch on the You tab changes its setting`() {
-        var settings = AppSettings()
-        show { YouScreen(settings, { settings = it(settings) }, {}, {}) }
-        listOf("Grid", "Volume keys turn pages", "Keep screen on", "Page turn animation").forEach { compose.onNodeWithText(it).performScrollTo().performClick() }
-        assertEquals(AppSettings(opensOnGrid = true, volumeKeys = false, keepScreenOn = false, animateTurns = false), settings)
+    fun `every switch in Taps and buttons changes its setting`() {
+        var settings by mutableStateOf(AppSettings())
+        show { TapsScreen(settings, { settings = it(settings) }) {} }
+        listOf("Volume keys turn pages", "Keep screen on", "Page turn animation", "Swipe up for notes", "Slide on the left edge for brightness")
+            .forEach { compose.onNodeWithText(it).performScrollTo().performClick() }
+        compose.onAllNodesWithText("Next")[0].performScrollTo().performClick()
+        compose.onAllNodesWithText("Nothing")[1].performScrollTo().performClick()
+        assertEquals(AppSettings(volumeKeys = false, keepScreenOn = false, animateTurns = false, swipeUpNotes = false, edgeBrightness = true, leftTap = TapAction.NEXT, rightTap = TapAction.NOTHING), settings)
+    }
+
+    private fun note(id: Long, book: Long = 1, text: String = "", color: NoteColor = NoteColor.YELLOW, quote: String? = "Quote $id") =
+        Note(id, book, "p$id", 0.1, "Chapter $id", quote, text, color = color, createdAt = System.currentTimeMillis() - id)
+
+    @Test
+    fun `the Notes tab lists books and keeps notes of removed ones`() {
+        var went: Long? = null
+        show { NotesScreen(listOf(note(1), note(2, 2)), listOf(book(1, "Emma"), book(2, "Walden").copy(removed = true)), 100, {}, { went = it }) {} }
+        compose.onNodeWithText("2 to look back on").assertExists()
+        compose.onNodeWithText("2 in all").assertExists()
+        compose.onNode(hasText("Walden") and hasClickAction()).performClick()
+        assertEquals(2L, went)
+    }
+
+    @Test
+    fun `book notes can be narrowed to one colour`() {
+        show { BookNotesScreen(book(1, "Emma"), listOf(note(1), note(2, text = "A thought", color = NoteColor.BLUE)), {}) {} }
+        compose.onNodeWithText("Blue").performClick()
+        compose.onNodeWithText("Quote 1").assertDoesNotExist()
+        compose.onNodeWithText("A thought").assertExists()
+        compose.onNodeWithText("All 2").performClick()
+        compose.onNodeWithText("Quote 1").assertExists()
+    }
+
+    @Test
+    fun `the daily review goes through every card and ends`() {
+        var notes by mutableStateOf(listOf(note(1), note(2)))
+        show { ReviewScreen(notes, listOf(book(1, "Emma")), 100, { seen, gap -> notes = notes.map { if (it.id == seen.id) it.copy(reviewedOn = 100, reviewGap = gap) else it } }, {}) {} }
+        compose.onNodeWithText("1 of 2").assertExists()
+        compose.onNodeWithText("Next").performClick()
+        compose.onNodeWithText("2 of 2").assertExists()
+        compose.onNodeWithText("Show less often").performClick()
+        compose.onNodeWithText("That’s all for today").assertExists()
+        assertEquals(setOf(2, 6), notes.map { it.reviewGap }.toSet())
+    }
+
+    @Test
+    fun `stats show the week and hide the streak when asked`() {
+        val today = java.time.LocalDate.now().toEpochDay()
+        var settings by mutableStateOf(AppSettings())
+        show { StatsScreen(listOf(ReadingDay(1, today, 5_400_000), ReadingDay(1, today - 1, 1_800_000)), listOf(book(1, "Emma")), settings, { settings = it(settings) }) {} }
+        compose.onAllNodesWithText("2 h 0 min")[0].assertExists()
+        compose.onNodeWithText("About 1 h 0 min a day").assertExists()
+        compose.onNodeWithText("2 days").performScrollTo().assertExists()
+        compose.onNodeWithText("Count streaks").performScrollTo().performClick()
+        compose.onNodeWithText("2 days").assertDoesNotExist()
     }
 }
