@@ -1,5 +1,6 @@
 package com.bookreader.app.you
 
+import androidx.compose.ui.platform.LocalUriHandler
 import com.bookreader.app.data.shownTheme
 import com.bookreader.app.data.pick
 import kotlin.math.roundToInt
@@ -86,6 +87,8 @@ fun ThemeScreen(settings: AppSettings, onChange: ((AppSettings) -> AppSettings) 
     }
 }
 
+private const val COFFEE = "https://buymeacoffee.com/Ddunguimran1"
+
 @Composable
 fun YouScreen(settings: AppSettings, days: List<ReadingDay>, finished: Int, onChange: ((AppSettings) -> AppSettings) -> Unit, go: (String) -> Unit) =
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
@@ -109,7 +112,9 @@ fun YouScreen(settings: AppSettings, days: List<ReadingDay>, finished: Int, onCh
         SettingRow(stringResource(R.string.taps)) { go("taps") }
         Heading(stringResource(R.string.opens_on), Modifier.padding(top = 20.dp, bottom = 8.dp))
         SegmentedChoice(listOf(false to stringResource(R.string.carousel), true to stringResource(R.string.grid)), settings.opensOnGrid) { on -> onChange { it.copy(opensOnGrid = on) } }
-        SettingRow(stringResource(R.string.licences), Modifier.padding(top = 24.dp, bottom = 24.dp)) { go("licences") }
+        val links = LocalUriHandler.current
+        SettingRow(stringResource(R.string.coffee), Modifier.padding(top = 24.dp), detail = stringResource(R.string.coffee_detail)) { runCatching { links.openUri(COFFEE) } }
+        SettingRow(stringResource(R.string.licences), Modifier.padding(bottom = 24.dp)) { go("licences") }
     }
 
 private val TapAction.label

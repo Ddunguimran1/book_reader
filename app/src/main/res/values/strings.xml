@@ -392,6 +392,8 @@
     <string name="keep_awake">Keep screen on</string>
     <string name="keep_awake_detail">Only while a book is open</string>
     <string name="animate_turns">Page turn animation</string>
+    <string name="coffee">Buy me a coffee</string>
+    <string name="coffee_detail">The app is free. A coffee helps keep it going.</string>
     <string name="licences">Licences</string>
     <string name="licences_readium">Books are opened with the Readium Kotlin Toolkit. Copyright 2024 Readium Foundation. All rights reserved. Used under the BSD 3-Clause licence.</string>
     <string name="licences_pdf">Words in PDFs are read with PdfBox-Android, under the Apache License 2.0, and Bouncy Castle, under the MIT licence. Scanned pages are read on this phone with Google ML Kit.</string>
