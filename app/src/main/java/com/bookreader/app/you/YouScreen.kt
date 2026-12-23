@@ -1,5 +1,7 @@
 package com.bookreader.app.you
 
+import com.bookreader.app.data.shownTheme
+import com.bookreader.app.data.pick
 import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.Box
 import com.bookreader.app.ui.LabelledSlider
@@ -60,10 +62,32 @@ private val AppTheme.label
         AppTheme.FOREST -> R.string.forest
         AppTheme.PAPER -> R.string.paper
         AppTheme.SAND -> R.string.sand
+        AppTheme.LATTE -> R.string.latte
+        AppTheme.BLUSH -> R.string.blush
+        AppTheme.MEADOW -> R.string.meadow
+        AppTheme.DUSK -> R.string.dusk
+        AppTheme.MOCHA -> R.string.mocha
+        AppTheme.SLATE -> R.string.slate
     }
 
 @Composable
-fun YouScreen(settings: AppSettings, days: List<ReadingDay>, onChange: ((AppSettings) -> AppSettings) -> Unit, go: (String) -> Unit) =
+fun ThemeScreen(settings: AppSettings, onChange: ((AppSettings) -> AppSettings) -> Unit, onBack: () -> Unit) = Column(Modifier.fillMaxSize()) {
+    BackHeader(stringResource(R.string.theme), onBack)
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+        ToggleRow(stringResource(R.string.match_phone), settings.matchPhone, stringResource(R.string.match_phone_detail)) { on ->
+            onChange { it.copy(matchPhone = on).let { s -> if (on) s.pick(s.theme) else s.copy(theme = s.shownTheme(night = !Palette.theme.light)) } }
+        }
+        for (light in listOf(true, false)) {
+            Heading(stringResource(if (light) R.string.light_themes else R.string.dark_themes), Modifier.padding(top = 22.dp, bottom = 4.dp))
+            val chosen = if (!settings.matchPhone) settings.theme else if (light) settings.dayTheme else settings.nightTheme
+            Swatches(AppTheme.entries.filter { it.light == light }, chosen, 3, { Triple(it.label, it.bg, it.ink) }, accent = { it.accent }) { to -> onChange { it.pick(to) } }
+        }
+        Text(stringResource(R.string.theme_detail), Modifier.padding(vertical = 16.dp), style = Type.small, color = Palette.quiet)
+    }
+}
+
+@Composable
+fun YouScreen(settings: AppSettings, days: List<ReadingDay>, finished: Int, onChange: ((AppSettings) -> AppSettings) -> Unit, go: (String) -> Unit) =
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Text(stringResource(R.string.you), Modifier.padding(top = 15.dp, bottom = 12.dp).semantics { heading() }, style = Type.title)
         val today = LocalDate.now()
@@ -75,16 +99,16 @@ fun YouScreen(settings: AppSettings, days: List<ReadingDay>, onChange: ((AppSett
             Text(if (settings.countStreaks && row > 0) read + " · " + pluralStringResource(R.plurals.in_a_row, row, row) else read, Modifier.padding(bottom = 14.dp), style = Type.small, color = Palette.quiet)
             Bars(week.bars)
         }
-        SettingRow(stringResource(R.string.reading_stats), Modifier.padding(top = 8.dp)) { go("stats") }
+        SettingRow(stringResource(R.string.finished), Modifier.padding(top = 8.dp), value = finished.toString()) { go("finished") }
+        SettingRow(stringResource(R.string.reading_stats)) { go("stats") }
         SettingRow(stringResource(R.string.backup), value = stringResource(if (settings.backupUri == null) R.string.off else R.string.on)) { go("backup") }
         SettingRow(stringResource(R.string.reading_look), value = stringResource(settings.look.font.label)) { go("look") }
+        SettingRow(stringResource(R.string.theme), value = stringResource(if (settings.matchPhone) R.string.match_phone else settings.theme.label)) { go("theme") }
         SettingRow(stringResource(R.string.eyes), value = stringResource(if (settings.warmth > 0 || settings.breakEvery > 0) R.string.on else R.string.off)) { go("eyes") }
         SettingRow(stringResource(R.string.widgets)) { go("widgets") }
         SettingRow(stringResource(R.string.taps)) { go("taps") }
         Heading(stringResource(R.string.opens_on), Modifier.padding(top = 20.dp, bottom = 8.dp))
         SegmentedChoice(listOf(false to stringResource(R.string.carousel), true to stringResource(R.string.grid)), settings.opensOnGrid) { on -> onChange { it.copy(opensOnGrid = on) } }
-        Heading(stringResource(R.string.theme), Modifier.padding(top = 24.dp, bottom = 4.dp))
-        Swatches(AppTheme.entries, settings.theme, 3, { Triple(it.label, it.bg, it.ink) }) { theme -> onChange { it.copy(theme = theme) } }
         SettingRow(stringResource(R.string.licences), Modifier.padding(top = 24.dp, bottom = 24.dp)) { go("licences") }
     }
 
@@ -164,7 +188,7 @@ fun LicencesScreen(onBack: () -> Unit) = Column(Modifier.fillMaxSize()) {
     val assets = LocalContext.current.assets
     val fonts by produceState("") {
         value = withContext(Dispatchers.IO) {
-            listOf("Literata", "InstrumentSerif", "Figtree").joinToString("\n\n\n") { assets.open("fonts/OFL-$it.txt").bufferedReader().use { file -> file.readText() } }
+            listOf("Literata", "Newsreader", "InstrumentSerif", "InstrumentSans", "Figtree").joinToString("\n\n\n") { assets.open("fonts/OFL-$it.txt").bufferedReader().use { file -> file.readText() } }
         }
     }
     BackHeader(stringResource(R.string.licences), onBack)

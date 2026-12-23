@@ -61,12 +61,14 @@ internal fun placeOf(book: EpubBook, at: Locator, atEnd: Boolean): Place {
 private val BookFont.family
     get() = when (this) {
         BookFont.LITERATA -> LITERATA
+        BookFont.NEWSREADER -> NEWSREADER
         BookFont.INSTRUMENT_SERIF -> INSTRUMENT_SERIF
         BookFont.FIGTREE -> FIGTREE
         BookFont.OPEN_DYSLEXIC -> FontFamily.OPEN_DYSLEXIC
     }
 
 private val LITERATA = FontFamily("Literata")
+private val NEWSREADER = FontFamily("Newsreader")
 private val INSTRUMENT_SERIF = FontFamily("Instrument Serif")
 private val FIGTREE = FontFamily("Figtree")
 
@@ -99,6 +101,7 @@ fun bookFonts() = EpubNavigatorFragment.Configuration {
         }
     }
     add(LITERATA, "literata", true)
+    add(NEWSREADER, "newsreader", true)
     add(INSTRUMENT_SERIF, "instrument_serif", false)
     add(FIGTREE, "figtree", true)
 }

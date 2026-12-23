@@ -1,5 +1,11 @@
 package com.bookreader.app
 
+import com.bookreader.app.library.cutOff
+import com.bookreader.app.data.shownTheme
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.MutableStateFlow
+import android.content.res.Configuration
+import android.content.ComponentCallbacks
 import com.bookreader.app.widgets.keepWidgetsFresh
 import com.bookreader.app.library.tidyName
 import com.bookreader.app.data.BookFormat
@@ -43,18 +49,32 @@ class App : Application() {
         scope.launch { importer.cleanUp(); tidyNames() }
         scope.launch { keepWidgetsFresh() }
         // shortcut: a light theme shows a moment of dark while this loads; store it in SharedPreferences if that bothers people
-        scope.launch(Dispatchers.Main) { settings.flow.collect { Palette.theme = it.theme } }
+        val night = MutableStateFlow(resources.configuration.isNight())
+        registerComponentCallbacks(object : ComponentCallbacks {
+            override fun onConfigurationChanged(changed: Configuration) { night.value = changed.isNight() }
+            @Deprecated("Deprecated in Java") override fun onLowMemory() {}
+        })
+        scope.launch(Dispatchers.Main) { combine(settings.flow, night) { it, dark -> it.shownTheme(dark) }.collect { Palette.theme = it } }
     }
 }
 
 /** Once, for books added before file names were turned into proper ones. */
 private suspend fun App.tidyNames() {
-    if (settings.flow.first().namesTidied) return
-    for (book in books.everything()) if (book.format == BookFormat.PDF && book.author == null) {
-        val name = tidyName(book.title)
-        if (name.title != book.title) books.saveName(book.id, name.title, name.author)
+    if (!settings.flow.first().namesTidied) {
+        for (book in books.everything()) if (book.format == BookFormat.PDF && book.author == null) {
+            val name = tidyName(book.title)
+            if (name.title != book.title) books.saveName(book.id, name.title, name.author)
+        }
+        settings.update { it.copy(namesTidied = true) }
     }
-    settings.update { it.copy(namesTidied = true) }
+    if (settings.flow.first().titlesCut) return
+    for (book in books.everything()) if (book.format == BookFormat.PDF) {
+        val title = cutOff(book.title)
+        if (title != book.title) books.saveName(book.id, title, book.author)
+    }
+    settings.update { it.copy(titlesCut = true) }
 }
+
+private fun Configuration.isNight() = uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
 val Context.app get() = applicationContext as App

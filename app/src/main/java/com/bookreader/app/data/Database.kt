@@ -168,6 +168,12 @@ interface BookDao {
     @Query("SELECT * FROM Bookmark")
     suspend fun everyBookmark(): List<Bookmark>
 
+    @Query("UPDATE Book SET finishedAt = :at WHERE id = :id")
+    suspend fun setFinished(id: Long, at: Long?)
+
+    @Query("SELECT COUNT(*) FROM Book WHERE finishedAt IS NOT NULL")
+    suspend fun finishedCount(): Int
+
     @Query("UPDATE Book SET finishedAt = :at WHERE id = :id AND finishedAt IS NULL")
     suspend fun markFinished(id: Long, at: Long)
 

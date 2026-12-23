@@ -45,6 +45,7 @@ import kotlin.math.roundToInt
 val BookFont.label
     get() = when (this) {
         BookFont.LITERATA -> R.string.font_literata
+        BookFont.NEWSREADER -> R.string.font_newsreader
         BookFont.INSTRUMENT_SERIF -> R.string.font_instrument
         BookFont.FIGTREE -> R.string.font_figtree
         BookFont.OPEN_DYSLEXIC -> R.string.font_dyslexic

@@ -1,5 +1,6 @@
 package com.bookreader.app.reader
 
+import com.bookreader.app.you.FinishedCard
 import com.bookreader.app.ui.ProgressLine
 import com.bookreader.app.data.BookFormat
 import org.readium.r2.navigator.Decoration
@@ -109,6 +110,8 @@ fun ReaderScreen(vm: ReaderViewModel, activity: ReaderActivity) {
                 ReaderPanels(vm, now, activity::finish)
                 val selecting by vm.selecting.collectAsStateWithLifecycle()
                 if (selecting) SelectionBar(vm, Modifier.align(Alignment.BottomCenter), activity::picked, activity, activity::letGo)
+                val done by vm.finishedNow.collectAsStateWithLifecycle()
+                done?.let { count -> FinishedCard(now.book.title, count) { vm.finishedNow.value = null } }
                 val footnote by vm.footnote.collectAsStateWithLifecycle()
                 footnote?.let { note ->
                     BackHandler { vm.footnote.value = null }

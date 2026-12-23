@@ -60,7 +60,7 @@ fun generatedCover(context: Context, title: String, author: String?): Bitmap {
     heading.draw(canvas)
     if (!author.isNullOrBlank()) {
         canvas.translate(0f, heading.height + 14f)
-        text(author, R.font.figtree, 26f, 2).draw(canvas)
+        text(author, R.font.instrument_sans, 26f, 2).draw(canvas)
     }
     return bitmap
 }

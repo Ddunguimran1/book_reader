@@ -1,5 +1,7 @@
 package com.bookreader.app.ui
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -55,6 +57,12 @@ enum class AppTheme(
     FOREST(Color(0xFF0F1712), Color(0xFF18231C), Color(0xFF243329), Color(0xFF3F5646), Color(0xFFEAF0E6), Color(0xFFA3B3A5), Color(0xFF304437), Color(0xFFA9D18E), Color(0xFF12240B)),
     PAPER(Color(0xFFFAF8F4), Color(0xFFFFFFFF), Color(0xFFEBE7E0), Color(0xFFFFFFFF), Color(0xFF1F1D1A), Color(0xFF65605A), Color(0xFFDDD8CF), Color(0xFFB23A22), Color(0xFFFFFFFF), light = true),
     SAND(Color(0xFFF0E4CD), Color(0xFFF8EFDD), Color(0xFFE2D3B6), Color(0xFFFBF4E6), Color(0xFF35260F), Color(0xFF66543A), Color(0xFFD3C2A2), Color(0xFF7D4A12), Color(0xFFFFFFFF), light = true),
+    LATTE(Color(0xFFF4EEE6), Color(0xFFFBF8F3), Color(0xFFE7DED2), Color(0xFFFFFFFF), Color(0xFF2A2118), Color(0xFF66584A), Color(0xFFDCD1C3), Color(0xFF8A4B1C), Color(0xFFFFFFFF), light = true),
+    BLUSH(Color(0xFFF8EFEE), Color(0xFFFFF9F8), Color(0xFFEEDDDC), Color(0xFFFFFFFF), Color(0xFF2E1B1E), Color(0xFF6B4F53), Color(0xFFE3CFCF), Color(0xFFA3324E), Color(0xFFFFFFFF), light = true),
+    MEADOW(Color(0xFFEEF2EA), Color(0xFFF8FAF5), Color(0xFFDFE6D8), Color(0xFFFFFFFF), Color(0xFF1C2619), Color(0xFF52604C), Color(0xFFD2DBCA), Color(0xFF3E6B2F), Color(0xFFFFFFFF), light = true),
+    DUSK(Color(0xFF15121C), Color(0xFF1F1A29), Color(0xFF2C2538), Color(0xFF4A4060), Color(0xFFEFE9F6), Color(0xFFADA4BC), Color(0xFF382F47), Color(0xFFC7A6FF), Color(0xFF1E0F38)),
+    MOCHA(Color(0xFF17120F), Color(0xFF221B17), Color(0xFF302620), Color(0xFF51433A), Color(0xFFF2E9E1), Color(0xFFB3A598), Color(0xFF3B3029), Color(0xFFE0A872), Color(0xFF2B1606)),
+    SLATE(Color(0xFF12161B), Color(0xFF1B2128), Color(0xFF28303A), Color(0xFF46525F), Color(0xFFE8EDF2), Color(0xFFA4AFBB), Color(0xFF323C47), Color(0xFF9EC1E8), Color(0xFF0C1D30)),
 }
 
 /** The colours in use now. Anything drawn with them is drawn again when the theme changes. */
@@ -86,23 +94,24 @@ enum class PageTheme(val background: Color, val ink: Color) {
 }
 
 @OptIn(ExperimentalTextApi::class)
-private fun figtree(weight: FontWeight) =
-    Font(R.font.figtree, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
+private fun sans(weight: FontWeight) =
+    Font(R.font.instrument_sans, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
 
 object Fonts {
-    val ui = FontFamily(figtree(FontWeight.Normal), figtree(FontWeight.SemiBold))
+    val ui = FontFamily(sans(FontWeight.Normal), sans(FontWeight.Medium), sans(FontWeight.SemiBold))
     val title = FontFamily(Font(R.font.instrument_serif))
     val book = FontFamily(Font(R.font.literata))
 }
 
 object Type {
-    val body = TextStyle(fontFamily = Fonts.ui, fontSize = 16.sp, lineHeight = 22.sp)
+    // Large serif type is set a little tight and small sans type a little open, as print does.
+    val body = TextStyle(fontFamily = Fonts.ui, fontSize = 16.sp, lineHeight = 23.sp, letterSpacing = 0.sp)
     val strong = body.copy(fontWeight = FontWeight.SemiBold)
-    val small = body.copy(fontSize = 14.sp, lineHeight = 20.sp)
-    val tiny = body.copy(fontSize = 13.sp, lineHeight = 18.sp)
-    val hero = TextStyle(fontFamily = Fonts.title, fontSize = 46.sp, lineHeight = 48.sp)
-    val title = hero.copy(fontSize = 40.sp, lineHeight = 42.sp)
-    val heading = hero.copy(fontSize = 27.sp, lineHeight = 30.sp)
+    val small = body.copy(fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.1.sp)
+    val tiny = body.copy(fontSize = 12.5.sp, lineHeight = 17.sp, letterSpacing = 0.25.sp, fontWeight = FontWeight.Medium)
+    val hero = TextStyle(fontFamily = Fonts.title, fontSize = 48.sp, lineHeight = 50.sp, letterSpacing = (-0.6).sp)
+    val title = hero.copy(fontSize = 40.sp, lineHeight = 43.sp, letterSpacing = (-0.4).sp)
+    val heading = hero.copy(fontSize = 28.sp, lineHeight = 32.sp, letterSpacing = (-0.2).sp)
     val quote = TextStyle(fontFamily = Fonts.book, fontSize = 17.sp, lineHeight = 26.sp)
 }
 
@@ -132,7 +141,7 @@ fun BookReaderTheme(content: @Composable () -> Unit) {
 
 /** A row-by-row choice of colours, each shown as a small sample of itself. */
 @Composable
-fun <T> Swatches(options: List<T>, chosen: T, perRow: Int, look: (T) -> Triple<Int, Color, Color>, onChoose: (T) -> Unit) =
+fun <T> Swatches(options: List<T>, chosen: T, perRow: Int, look: (T) -> Triple<Int, Color, Color>, accent: ((T) -> Color)? = null, onChoose: (T) -> Unit) =
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).selectableGroup(), Arrangement.spacedBy(8.dp)) {
         options.chunked(perRow).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -142,9 +151,15 @@ fun <T> Swatches(options: List<T>, chosen: T, perRow: Int, look: (T) -> Triple<I
                     val shape = RoundedCornerShape(14.dp)
                     Box(
                         Modifier.weight(1f).clip(shape).background(ground).border(if (on) 3.dp else 1.dp, if (on) Palette.accent else Palette.quiet.copy(alpha = 0.5f), shape)
-                            .selectable(on, role = Role.RadioButton) { onChoose(option) }.heightIn(min = 54.dp).padding(4.dp),
+                            .selectable(on, role = Role.RadioButton) { onChoose(option) }.heightIn(min = if (accent != null) 76.dp else 54.dp).padding(4.dp),
                         Alignment.Center,
-                    ) { Text(stringResource(name), style = Type.tiny, color = ink, textAlign = TextAlign.Center) }
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            // A dot of the theme's accent, so two themes with near grounds still look apart.
+                            if (accent != null) Box(Modifier.padding(bottom = 6.dp).size(14.dp).clip(CircleShape).background(accent(option)))
+                            Text(stringResource(name), style = Type.tiny, color = ink, textAlign = TextAlign.Center)
+                        }
+                    }
                 }
             }
         }

@@ -330,6 +330,11 @@ class ReaderViewModelTest {
         act { engine.place.value = Place("a", 0.1) }
         try { until { books.days().first().sumOf { it.millis } == 60_000L + 120_000 + 30_000 } } catch (e: Exception) { throw AssertionError("time was " + runBlocking { books.days().first() }, e) }
         try { until { books.byId(id)!!.finishedAt != null } } catch (e: Exception) { throw AssertionError("book was " + runBlocking { books.byId(id) }, e) }
+        until { vm.finishedNow.value == 1 }
+        act { vm.finishedNow.value = null; engine.place.value = Place("b", 0.5) }
+        act { engine.place.value = Place("c", 1.0) }
+        Thread.sleep(300)
+        assertEquals("only once", null, vm.finishedNow.value)
     }
 
     @Test

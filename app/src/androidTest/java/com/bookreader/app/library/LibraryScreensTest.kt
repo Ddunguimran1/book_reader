@@ -1,5 +1,6 @@
 package com.bookreader.app.library
 
+import com.bookreader.app.data.shownTheme
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import com.bookreader.app.reader.warmthAt
@@ -181,9 +182,15 @@ class LibraryScreensTest {
     @Test
     fun `picking a theme saves it`() {
         var settings = AppSettings()
-        show { YouScreen(settings, emptyList(), { settings = it(settings) }) {} }
-        compose.onNodeWithText("Paper").performScrollTo().performClick()
-        assertEquals(AppTheme.PAPER, settings.theme)
+        show { com.bookreader.app.you.ThemeScreen(settings, { settings = it(settings) }) {} }
+        compose.onNodeWithText("Mocha").performScrollTo().performClick()
+        assertEquals(AppTheme.MOCHA, settings.theme)
+        compose.onNodeWithText("Match phone").performClick()
+        compose.onNodeWithText("Blush").performScrollTo().performClick()
+        assertEquals(AppTheme.BLUSH, settings.dayTheme)
+        assertEquals(AppTheme.MOCHA, settings.nightTheme)
+        assertEquals(AppTheme.MOCHA, settings.shownTheme(night = true))
+        assertEquals(AppTheme.BLUSH, settings.shownTheme(night = false))
     }
 
     @Test
@@ -222,7 +229,7 @@ class LibraryScreensTest {
             .forEach { compose.onNodeWithText(it).performScrollTo().performClick() }
         compose.onAllNodesWithText("Next")[0].performScrollTo().performClick()
         compose.onAllNodesWithText("Nothing")[1].performScrollTo().performClick()
-        assertEquals(AppSettings(volumeKeys = false, keepScreenOn = false, animateTurns = false, swipeUpNotes = false, edgeBrightness = true, leftTap = TapAction.NEXT, rightTap = TapAction.NOTHING), settings)
+        assertEquals(AppSettings(volumeKeys = false, keepScreenOn = false, animateTurns = false, swipeUpNotes = false, edgeBrightness = false, leftTap = TapAction.NEXT, rightTap = TapAction.NOTHING), settings)
     }
 
     private fun note(id: Long, book: Long = 1, text: String = "", color: NoteColor = NoteColor.YELLOW, quote: String? = "Quote $id") =
@@ -283,6 +290,19 @@ class LibraryScreensTest {
         compose.onNodeWithText("☑ eggs").assertIsOn()
         compose.onNodeWithText("☐ milk").assertIsOff().performClick()
         assertEquals(1, ticked)
+    }
+
+    @Test
+    fun `finished books stand by year with their awards`() {
+        val done = java.time.LocalDate.of(2025, 3, 2).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        var opened: Book? = null
+        show { com.bookreader.app.you.FinishedScreen(listOf(book(1, "Dracula").copy(finishedAt = done), book(2, "Emma")), listOf(ReadingDay(1, 1, 7_200_000)), emptyList(), { opened = it }) {} }
+        compose.onNodeWithContentDescription("First book, earned").assertExists()
+        compose.onNodeWithContentDescription("5 books, 1 of 5").assertExists()
+        compose.onNodeWithText("2025").performScrollTo()
+        compose.onNodeWithText("Emma").assertDoesNotExist()
+        compose.onNodeWithText("Dracula").performClick()
+        assertEquals(1L, opened?.id)
     }
 
     @Test
@@ -365,7 +385,7 @@ class LibraryScreensTest {
     @Test
     fun `a book can be renamed and moved`() {
         var book by mutableStateOf(book(1, "drcula"))
-        show { BookDetailsScreen(book, false, {}, {}, {}, {}, emptyList(), { book = book.copy(genre = it) }) { title, author -> book = book.copy(title = title, author = author) } }
+        show { BookDetailsScreen(book, false, {}, {}, {}, {}, emptyList(), { book = book.copy(genre = it) }, onName = { title, author -> book = book.copy(title = title, author = author) }) }
         compose.onNodeWithText("Name and author").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Title").performTextReplacement("Dracula")
         compose.onNodeWithText("Save").performClick()

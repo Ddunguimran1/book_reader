@@ -1,5 +1,6 @@
 package com.bookreader.app.library
 
+import com.bookreader.app.ui.ToggleRow
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,7 +35,7 @@ import com.bookreader.app.ui.SettingRow
 import com.bookreader.app.ui.Type
 
 @Composable
-fun BookDetailsScreen(book: Book, wrongFile: Boolean, onRead: () -> Unit, onFind: () -> Unit, onRemove: () -> Unit, onBack: () -> Unit, own: List<String> = emptyList(), onGenre: (String) -> Unit = {}, onName: (String, String?) -> Unit = { _, _ -> }) {
+fun BookDetailsScreen(book: Book, wrongFile: Boolean, onRead: () -> Unit, onFind: () -> Unit, onRemove: () -> Unit, onBack: () -> Unit, own: List<String> = emptyList(), onGenre: (String) -> Unit = {}, onName: (String, String?) -> Unit = { _, _ -> }, onFinished: (Boolean) -> Unit = {}) {
     var choosing by rememberSaveable { mutableStateOf(false) }
     var naming by rememberSaveable { mutableStateOf(false) }
     var asking by rememberSaveable { mutableStateOf(false) }
@@ -54,6 +55,7 @@ fun BookDetailsScreen(book: Book, wrongFile: Boolean, onRead: () -> Unit, onFind
             }
             SettingRow(stringResource(R.string.genre), Modifier.padding(top = 18.dp), value = shelfName(book.shelf), glyph = Glyph.BOOKS) { choosing = true }
             SettingRow(stringResource(R.string.name_author), glyph = Glyph.NOTE) { naming = true }
+            ToggleRow(stringResource(R.string.finished), book.finishedAt != null, onChange = onFinished)
             SettingRow(
                 stringResource(R.string.file), glyph = Glyph.FILE,
                 value = "${book.format}, ${Formatter.formatShortFileSize(LocalContext.current, book.size)}",

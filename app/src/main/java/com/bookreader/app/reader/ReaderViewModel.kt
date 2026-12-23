@@ -136,7 +136,11 @@ class ReaderViewModel(
         left.value = pace.minutesLeft(to.chapterStepsLeft)
         unsaved.trySend(to)
         // Not left to the writer above: it skips places already passed, and the last page must not be one of them.
-        if (to.percent >= 1.0) keep { books.markFinished(bookId, now()) }
+        if (to.percent >= 1.0) {
+            val first = !celebrated && (opened.value as? ReaderState.Ready)?.book?.finishedAt == null
+            celebrated = true
+            keep { books.markFinished(bookId, now()); if (first) finishedNow.value = books.finishedCount() }
+        }
     }
 
     /** Finishes even if the book is closed at once. Started in place, so quick changes stay in order. */
@@ -222,6 +226,11 @@ class ReaderViewModel(
         note.id == 0L -> books.insert(note)
         else -> { if (note != notes.value.firstOrNull { it.id == note.id }) books.update(note.copy(changedAt = now())); note.id }
     }
+
+    private var celebrated = false
+
+    /** How many books are finished, set when this one has just been finished for the first time. */
+    val finishedNow = MutableStateFlow<Int?>(null)
 
     fun tick(note: Note, line: Int) { keep { books.update(note.copy(text = toggleCheck(note.text, line), changedAt = now())) } }
 

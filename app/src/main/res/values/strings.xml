@@ -153,6 +153,40 @@
     <string name="checklist">Checklist</string>
     <string name="undo">Undo</string>
     <string name="redo">Redo</string>
+    <string name="finished_it">Finished</string>
+    <string name="finished_none">Books you finish show up here.</string>
+    <string name="this_year">this year</string>
+    <string name="awards">Awards</string>
+    <string name="award_earned">%1$s, earned</string>
+    <string name="award_progress">%1$s, %2$d of %3$d</string>
+    <plurals name="books_finished">
+        <item quantity="one">book</item>
+        <item quantity="other">books</item>
+    </plurals>
+    <plurals name="finished_count">
+        <item quantity="one">Your first finished book.</item>
+        <item quantity="other">That makes %d books.</item>
+    </plurals>
+    <plurals name="award_books">
+        <item quantity="one">First book</item>
+        <item quantity="other">%d books</item>
+    </plurals>
+    <plurals name="award_streak">
+        <item quantity="one">%d day in a row</item>
+        <item quantity="other">%d days in a row</item>
+    </plurals>
+    <plurals name="award_hours">
+        <item quantity="one">First hour</item>
+        <item quantity="other">%d hours</item>
+    </plurals>
+    <plurals name="award_notes">
+        <item quantity="one">First note</item>
+        <item quantity="other">%d notes</item>
+    </plurals>
+    <plurals name="award_genres">
+        <item quantity="one">%d genre</item>
+        <item quantity="other">%d genres</item>
+    </plurals>
     <string name="look_up">Look up</string>
     <string name="copy">Copy</string>
     <string name="share">Share</string>
@@ -224,6 +258,7 @@
     <string name="black">Black</string>
     <string name="font">Font</string>
     <string name="font_literata" translatable="false">Literata</string>
+    <string name="font_newsreader" translatable="false">Newsreader</string>
     <string name="font_instrument" translatable="false">Instrument Serif</string>
     <string name="font_figtree" translatable="false">Figtree</string>
     <string name="font_dyslexic" translatable="false">OpenDyslexic</string>
@@ -255,6 +290,17 @@
     <string name="forest">Forest</string>
     <string name="paper">Paper</string>
     <string name="sand">Sand</string>
+    <string name="latte">Latte</string>
+    <string name="blush">Blush</string>
+    <string name="meadow">Meadow</string>
+    <string name="dusk">Dusk</string>
+    <string name="mocha">Mocha</string>
+    <string name="slate">Slate</string>
+    <string name="light_themes">Light</string>
+    <string name="dark_themes">Dark</string>
+    <string name="match_phone">Match phone</string>
+    <string name="match_phone_detail">Light or dark, as your phone is set</string>
+    <string name="theme_detail">Books keep their own page colours. Change those in Reading look.</string>
     <string name="on">On</string>
     <string name="off">Off</string>
     <string name="today">Today</string>
@@ -308,7 +354,7 @@
         <item quantity="one">You have read for %d minute. Look at something far away.</item>
         <item quantity="other">You have read for %d minutes. Look at something far away.</item>
     </plurals>
-    <string name="sample">It was a bright cold day, and the page was easy on the eyes.</string>
+    <string name="sample">It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.</string>
     <string name="widgets">Home screen widgets</string>
     <string name="widgets_detail">They follow your theme and stay up to date by themselves.</string>
     <string name="widgets_by_hand">You can also hold an empty spot on your home screen, choose Widgets and find Book Reader.</string>

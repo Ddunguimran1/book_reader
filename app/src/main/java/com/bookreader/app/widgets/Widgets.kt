@@ -157,7 +157,7 @@ private fun week(context: Context, facts: WidgetFacts): Bitmap = Bitmap.createBi
     val canvas = Canvas(bitmap)
     val read = facts.days.filter { it.millis > 0 }.mapTo(HashSet()) { it.day }
     val dot = Paint(Paint.ANTI_ALIAS_FLAG)
-    val letter = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 30f; textAlign = Paint.Align.CENTER; color = facts.theme.quiet.toArgb(); typeface = ResourcesCompat.getFont(context, R.font.figtree) }
+    val letter = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 30f; textAlign = Paint.Align.CENTER; color = facts.theme.quiet.toArgb(); typeface = ResourcesCompat.getFont(context, R.font.instrument_sans) }
     for (i in 0..6) {
         val day = facts.today.minusDays(6L - i)
         val x = 40f + i * 80

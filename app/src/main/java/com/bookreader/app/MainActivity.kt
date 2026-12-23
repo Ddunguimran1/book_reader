@@ -1,5 +1,7 @@
 package com.bookreader.app
 
+import com.bookreader.app.you.ThemeScreen
+import com.bookreader.app.you.FinishedScreen
 import com.bookreader.app.notes.toggleCheck
 import com.bookreader.app.widgets.widgetFacts
 import com.bookreader.app.widgets.WidgetsScreen
@@ -222,8 +224,10 @@ class MainActivity : AppCompatActivity() {
                 composable("export") {
                     ExportScreen(notes, everything, { to, text -> write(to, text) }) { nav.popBackStack() }
                 }
-                composable("you") { YouScreen(settings, days, ::change) { nav.navigate(it) } }
+                composable("you") { YouScreen(settings, days, everything.count { it.finishedAt != null }, ::change) { nav.navigate(it) } }
+                composable("finished") { FinishedScreen(everything, days, notes, { details(it) }) { nav.popBackStack() } }
                 composable("stats") { StatsScreen(days, everything, settings, ::change) { nav.popBackStack() } }
+                composable("theme") { ThemeScreen(settings, ::change) { nav.popBackStack() } }
                 composable("eyes") { EyesScreen(settings, ::change) { nav.popBackStack() } }
                 composable("widgets") { WidgetsScreen({ widgetFacts(app) }) { nav.popBackStack() } }
                 composable("taps") { TapsScreen(settings, ::change) { nav.popBackStack() } }
@@ -278,7 +282,7 @@ class MainActivity : AppCompatActivity() {
         val find = rememberLauncherForActivityResult(OpenDocument()) { uri: Uri? ->
             if (uri != null) app.scope.launch { wrong = !app.importer.relink(book, uri) }
         }
-        BookDetailsScreen(book, wrong, onRead, { find.launch(BOOK_FILES) }, { onBack(); app.scope.launch { app.importer.remove(book); app.texts.forget(book) } }, onBack, own, { app.scope.launch { app.books.saveGenre(book.id, it) } }) { title, author -> app.scope.launch { app.books.saveName(book.id, title, author) } }
+        BookDetailsScreen(book, wrong, onRead, { find.launch(BOOK_FILES) }, { onBack(); app.scope.launch { app.importer.remove(book); app.texts.forget(book) } }, onBack, own, { app.scope.launch { app.books.saveGenre(book.id, it) } }, onName = { title, author -> app.scope.launch { app.books.saveName(book.id, title, author) } }, onFinished = { on -> app.scope.launch { app.books.setFinished(book.id, if (on) System.currentTimeMillis() else null) } })
     }
 }
 

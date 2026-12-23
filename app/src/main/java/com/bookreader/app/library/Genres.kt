@@ -54,6 +54,19 @@ private val COPY = Regex("""\s*\(\d{1,2}\)\s*$""")
 private val TITLE_WORDS = Regex("""(?i)\b(?:the|of|how|to|a|an|in|on|for|your)\b""")
 
 /** Makes a name out of a file's name: "_Site.com_Deep_Work_-_Cal_Newport (1)" is Deep Work, by Cal Newport. */
+private val LANGUAGE = Regex("\\s+(English|German|French|Spanish|Indonesian|Hindi|Arabic)( Edition)?$", RegexOption.IGNORE_CASE)
+
+/**
+ * Download sites cut names at about 42 letters, leaving a stump such as "Mindset: The New Psychology of Success Up".
+ * Such a title keeps the part before the colon, or loses a last word of three letters or fewer.
+ */
+fun cutOff(title: String): String {
+    var t = title.replace(LANGUAGE, "")
+    if (t.length in 40..43) t = if (": " in t) t.substringBefore(": ") else t.substringBeforeLast(' ').takeIf { t.substringAfterLast(' ').length <= 3 } ?: t
+    if (t.length > 3 && t.none(Char::isLowerCase)) t = t.lowercase().split(' ').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
+    return t
+}
+
 fun tidyName(file: String): Named {
     var name = file.replace(COPY, "").replace(ENDINGS, "")
     name = name.replace(SITES, " ").replace(ENDINGS, "").trim(' ', '_', '-')
@@ -68,7 +81,7 @@ fun tidyName(file: String): Named {
     if (author != null && TITLE_WORDS.containsMatchIn(author) && !TITLE_WORDS.containsMatchIn(title)) title = author.also { author = title }
     if (author != null && (author.any(Char::isDigit) || author.split(' ').size > 7)) { title = name; author = null }
     return Named(
-        title.trim().replaceFirstChar(Char::uppercase).ifEmpty { file },
+        cutOff(title.trim()).replaceFirstChar(Char::uppercase).ifEmpty { file },
         author?.split(' ')?.joinToString(" ") { word -> if (word == "and") word else word.replaceFirstChar(Char::uppercase) }?.ifBlank { null },
     )
 }
