@@ -60,3 +60,20 @@ private fun shown(book: NotedBook, thoughts: Boolean) = book.notes.filter { thou
 
 /** A leading = + - or @ would run as a formula in a spreadsheet, and the words come from books. */
 private fun cell(text: String): String = "\"" + (if (text.firstOrNull() in listOf('=', '+', '-', '@')) "'$text" else text).replace("\"", "\"\"") + "\""
+
+private val LIST_ITEM = Regex("""^(\s*)(?:(\d{1,3})([.)])|([-•*]))\s(.*)$""")
+
+/**
+ * After Enter in a list item, starts the next item: "1. a" gives "2. ", "- a" gives "- ".
+ * Enter on an empty item ends the list instead. Returns the new text and cursor, or null when nothing changes.
+ */
+fun continueList(before: String, after: String, cursor: Int): Pair<String, Int>? {
+    if (after.length != before.length + 1 || cursor !in 1..after.length || after[cursor - 1] != '\n') return null
+    if (after.removeRange(cursor - 1, cursor) != before) return null
+    val start = before.lastIndexOf('\n', cursor - 2) + 1
+    val item = LIST_ITEM.find(before.substring(start, cursor - 1)) ?: return null
+    val (indent, number, mark, bullet, words) = item.destructured
+    if (words.isBlank()) return before.removeRange(start, cursor - 1) to start
+    val next = indent + if (bullet.isNotEmpty()) "$bullet " else "${number.toInt() + 1}$mark "
+    return after.substring(0, cursor) + next + after.substring(cursor) to cursor + next.length
+}

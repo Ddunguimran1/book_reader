@@ -1,5 +1,8 @@
 package com.bookreader.app.notes
 
+import com.bookreader.app.ui.SegmentedChoice
+import com.bookreader.app.library.shelfName
+import com.bookreader.app.library.shelf
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
@@ -70,6 +73,10 @@ fun NotesScreen(notes: List<Note>, books: List<Book>, today: Long, onReview: () 
     }
     val review = toReview(notes, today)
     val byBook = notes.groupBy { it.bookId }.entries.sortedByDescending { (_, own) -> own.maxOf { it.createdAt } }
+    var byGenre by rememberSaveable { mutableStateOf(false) }
+    // The same shelves as the library, those with the most notes first and books nobody has placed last.
+    val shelves = if (!byGenre) listOf(null to byBook) else byBook.groupBy { (id) -> books.firstOrNull { it.id == id }?.shelf }.toList()
+        .sortedWith(compareBy<Pair<String?, List<Map.Entry<Long, List<Note>>>>> { it.first == null }.thenByDescending { (_, here) -> here.sumOf { it.value.size } })
     LazyColumn(Modifier.padding(horizontal = 20.dp)) {
         if (review.isNotEmpty()) item {
             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(20.dp)).background(Palette.raised).padding(18.dp), Arrangement.spacedBy(10.dp)) {
@@ -82,11 +89,14 @@ fun NotesScreen(notes: List<Note>, books: List<Book>, today: Long, onReview: () 
         }
         item {
             Row(Modifier.padding(top = 16.dp, bottom = 6.dp)) {
-                Heading(stringResource(R.string.by_book), Modifier.weight(1f))
+                Heading(stringResource(R.string.by_book_or_genre), Modifier.weight(1f))
                 Text(stringResource(R.string.in_all, notes.size), style = Type.small, color = Palette.quiet)
             }
+            SegmentedChoice(listOf(false to stringResource(R.string.books), true to stringResource(R.string.genres)), byGenre, Modifier.padding(bottom = 4.dp)) { byGenre = it }
         }
-        items(byBook, { it.key }) { (id, own) ->
+        shelves.forEach { (shelf, here) ->
+        if (byGenre) item(key = "shelf ${shelf.orEmpty()}") { Text(shelfName(shelf), Modifier.padding(top = 18.dp).semantics { heading() }, style = Type.heading) }
+        items(here, { it.key }) { (id, own) ->
             val book = books.firstOrNull { it.id == id } ?: return@items
             Row(
                 Modifier.fillMaxWidth().clickable(role = Role.Button) { onBook(id) }.heightIn(min = 76.dp).padding(vertical = 8.dp),
@@ -101,6 +111,7 @@ fun NotesScreen(notes: List<Note>, books: List<Book>, today: Long, onReview: () 
                 Glyph(Glyph.FORWARD, null, size = 18.dp, tint = Palette.quiet)
             }
             HorizontalDivider(color = Palette.line)
+        }
         }
     }
 }

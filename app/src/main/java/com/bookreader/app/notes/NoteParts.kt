@@ -1,5 +1,11 @@
 package com.bookreader.app.notes
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -92,8 +98,16 @@ fun WritingField(label: String, value: String, modifier: Modifier = Modifier, li
     modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Palette.control).padding(14.dp),
 ) {
     if (value.isEmpty()) Text(label, color = Palette.quiet)
+    // Kept with its cursor, so a new list number can be put in front of it.
+    var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    if (field.text != value) field = TextFieldValue(value, TextRange(value.length))
     BasicTextField(
-        value, onChange, Modifier.fillMaxWidth().semantics { contentDescription = label },
+        field,
+        { typed ->
+            field = (if (lines > 1) continueList(field.text, typed.text, typed.selection.end) else null)?.let { (text, at) -> TextFieldValue(text, TextRange(at)) } ?: typed
+            if (field.text != value) onChange(field.text)
+        },
+        Modifier.fillMaxWidth().semantics { contentDescription = label },
         textStyle = Type.body.copy(color = Palette.ink), cursorBrush = SolidColor(Palette.accent), minLines = lines, singleLine = lines == 1,
     )
 }

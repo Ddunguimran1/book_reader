@@ -237,6 +237,30 @@ class LibraryScreensTest {
     }
 
     @Test
+    fun `typing a list in a note numbers the next line`() {
+        var text by mutableStateOf("")
+        show { com.bookreader.app.notes.WritingField("Your thought", text, lines = 3) { text = it } }
+        val field = compose.onNodeWithContentDescription("Your thought")
+        field.performTextInput("1. Fear")
+        field.performTextInput("\n")
+        field.performTextInput("Greed")
+        field.performTextInput("\n")
+        field.performTextInput("\n")
+        field.performTextInput("Done")
+        assertEquals("1. Fear\n2. Greed\nDone", text)
+    }
+
+    @Test
+    fun `notes stand under the same genres as the books`() {
+        show { NotesScreen(listOf(note(1), note(2, 2), note(3, 2), note(4, 3)), listOf(book(1, "Dracula"), book(2, "Rich Dad Poor Dad"), book(3, "Tide tables")), 100, {}, {}) {} }
+        compose.onNodeWithText("Money and business").assertDoesNotExist()
+        compose.onNodeWithText("Genres").performClick()
+        val order = listOf("Money and business", "Stories and classics", "Not sorted yet").map { compose.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.top }
+        assertEquals("most notes first, unsorted last", order.sorted(), order)
+        compose.onNode(hasText("Tide tables") and hasClickAction()).assertExists()
+    }
+
+    @Test
     fun `book notes can be narrowed to one colour`() {
         show { BookNotesScreen(book(1, "Emma"), listOf(note(1), note(2, text = "A thought", color = NoteColor.BLUE)), {}) {} }
         compose.onNodeWithText("Blue").performClick()

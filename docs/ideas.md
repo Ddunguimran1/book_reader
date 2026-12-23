@@ -10,6 +10,11 @@ opening files from other apps, genre shelves, home screen widgets, eye comfort.
 - TXT, FB2, MOBI, AZW3, CBZ, CBR
 - The reader's own fonts, auto-scroll, exporting notes as PDF, sync through WebDAV
 
+## Pro version, later
+
+- Group reading: read the same book with friends and share notes and highlights.
+  Needs accounts and a server, so it breaks the "no internet" rule of the free app; decide how before building.
+
 ## Before anyone else installs it
 
 - The app's name and permanent ID (now `com.bookreader.app`)

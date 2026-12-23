@@ -171,6 +171,8 @@
     </plurals>
     <string name="start">Start</string>
     <string name="by_book">By book</string>
+    <string name="by_book_or_genre">Your notes</string>
+    <string name="books">Books</string>
     <string name="in_all">%d in all</string>
     <string name="last_one">Last one %s</string>
     <string name="all_n">All %d</string>
