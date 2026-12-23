@@ -36,6 +36,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import com.bookreader.app.data.AppSettings
 import com.bookreader.app.data.Book
@@ -299,7 +300,8 @@ class LibraryScreensTest {
         show { com.bookreader.app.you.FinishedScreen(listOf(book(1, "Dracula").copy(finishedAt = done), book(2, "Emma")), listOf(ReadingDay(1, 1, 7_200_000)), emptyList(), { opened = it }) {} }
         compose.onNodeWithContentDescription("First book, earned").assertExists()
         compose.onNodeWithContentDescription("5 books, 1 of 5").assertExists()
-        compose.onNodeWithText("2025").performScrollTo()
+        compose.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToNode(androidx.compose.ui.test.hasText("Dracula"))
+        compose.onNodeWithText("2025").assertExists()
         compose.onNodeWithText("Emma").assertDoesNotExist()
         compose.onNodeWithText("Dracula").performClick()
         assertEquals(1L, opened?.id)
