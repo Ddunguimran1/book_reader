@@ -145,6 +145,14 @@
     <string name="green">Green</string>
     <string name="blue">Blue</string>
     <string name="pink">Pink</string>
+    <string name="bold">Bold</string>
+    <string name="italic">Italic</string>
+    <string name="heading">Heading</string>
+    <string name="bullets">Bulleted list</string>
+    <string name="numbers">Numbered list</string>
+    <string name="checklist">Checklist</string>
+    <string name="undo">Undo</string>
+    <string name="redo">Redo</string>
     <string name="look_up">Look up</string>
     <string name="copy">Copy</string>
     <string name="share">Share</string>

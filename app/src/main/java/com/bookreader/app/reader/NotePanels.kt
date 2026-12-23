@@ -106,7 +106,7 @@ fun BookNotesSheet(vm: ReaderViewModel, pdf: Boolean) {
     BottomSheet(if (notes.isEmpty()) stringResource(R.string.notes) else pluralStringResource(R.plurals.n_notes, notes.size, notes.size), { vm.back() }) {
         QuietButton(stringResource(R.string.note_on_page), Modifier.fillMaxWidth().padding(vertical = 10.dp)) { vm.mark(null, null, here, NoteColor.YELLOW, write = true) }
         if (notes.isEmpty()) Text(stringResource(if (pdf) R.string.no_notes_pdf else R.string.no_notes_book), Modifier.padding(vertical = 10.dp), color = Palette.quiet)
-        notes.forEach { note -> NoteCard(note, { vm.jump(note.position, note.percent) }) { vm.edit(note) } }
+        notes.forEach { note -> NoteCard(note, { vm.jump(note.position, note.percent) }, onEdit = { vm.edit(note) }, onTick = { line -> vm.tick(note, line) }) }
     }
 }
 

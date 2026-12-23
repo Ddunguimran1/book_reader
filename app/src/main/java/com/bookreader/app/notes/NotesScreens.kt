@@ -118,7 +118,7 @@ fun NotesScreen(notes: List<Note>, books: List<Book>, today: Long, onReview: () 
 
 /** [onOpen] is null when the book is no longer in the library: its notes can still be read. */
 @Composable
-fun BookNotesScreen(book: Book, notes: List<Note>, onOpen: ((Note) -> Unit)?, onBack: () -> Unit) = Column(Modifier.fillMaxSize()) {
+fun BookNotesScreen(book: Book, notes: List<Note>, onOpen: ((Note) -> Unit)?, onTick: (Note, Int) -> Unit = { _, _ -> }, onBack: () -> Unit) = Column(Modifier.fillMaxSize()) {
     // Null shows all; otherwise "NOTES" or the name of a colour.
     var only by rememberSaveable { mutableStateOf<String?>(null) }
     BackHeader(book.title, onBack)
@@ -135,7 +135,7 @@ fun BookNotesScreen(book: Book, notes: List<Note>, onOpen: ((Note) -> Unit)?, on
     }
     if (onOpen == null) Text(stringResource(R.string.book_gone), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = Type.small, color = Palette.quiet)
     LazyColumn(Modifier.padding(horizontal = 20.dp)) {
-        items(shown, { it.id }) { note -> NoteCard(note, onOpen?.let { { it(note) } }) }
+        items(shown, { it.id }) { note -> NoteCard(note, onOpen?.let { { it(note) } }, onTick = { line -> onTick(note, line) }) }
     }
 }
 
@@ -165,7 +165,7 @@ fun ReviewScreen(notes: List<Note>, books: List<Book>, today: Long, onSeen: (Not
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp), Arrangement.spacedBy(16.dp)) {
         Text(stringResource(R.string.n_of_n, done + 1, done + left.size), style = Type.small, color = Palette.quiet)
         Text(note.quote.orEmpty(), style = Type.heading)
-        if (note.text.isNotBlank()) Text(note.text)
+        if (note.text.isNotBlank()) NoteText(note.text)
         Column {
             Text(book?.title.orEmpty(), style = Type.strong)
             Text(stringResource(R.string.you_marked, whenWords(note.createdAt).replaceFirstChar(Char::lowercase)), style = Type.small, color = Palette.quiet)

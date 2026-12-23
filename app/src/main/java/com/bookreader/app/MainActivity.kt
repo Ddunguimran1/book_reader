@@ -1,5 +1,6 @@
 package com.bookreader.app
 
+import com.bookreader.app.notes.toggleCheck
 import com.bookreader.app.widgets.widgetFacts
 import com.bookreader.app.widgets.WidgetsScreen
 import com.bookreader.app.you.EyesScreen
@@ -213,7 +214,7 @@ class MainActivity : AppCompatActivity() {
                 composable("notes/{id}", listOf(navArgument("id") { type = NavType.LongType })) { entry ->
                     val id = entry.arguments?.getLong("id")
                     val book = everything.firstOrNull { it.id == id }
-                    if (book != null) BookNotesScreen(book, notes.filter { it.bookId == id }, openNote.takeUnless { book.removed }) { nav.popBackStack() }
+                    if (book != null) BookNotesScreen(book, notes.filter { it.bookId == id }, openNote.takeUnless { book.removed }, { note, line -> app.scope.launch { app.books.update(note.copy(text = toggleCheck(note.text, line), changedAt = System.currentTimeMillis())) } }) { nav.popBackStack() }
                 }
                 composable("review") {
                     ReviewScreen(notes, everything, today, { note, gap -> app.scope.launch { app.books.saveReview(note.id, today, gap) } }, openNote) { nav.popBackStack() }

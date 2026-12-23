@@ -1,5 +1,7 @@
 package com.bookreader.app.library
 
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import com.bookreader.app.reader.warmthAt
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.hasClickAction
@@ -248,6 +250,39 @@ class LibraryScreensTest {
         field.performTextInput("\n")
         field.performTextInput("Done")
         assertEquals("1. Fear\n2. Greed\nDone", text)
+    }
+
+    @Test
+    fun `the note bar makes bold headings and checklists and undoes them`() {
+        var text by mutableStateOf("")
+        show { com.bookreader.app.notes.WritingField("Your thought", text, lines = 3) { text = it } }
+        val field = compose.onNodeWithContentDescription("Your thought")
+        field.performTextInput("Plan")
+        compose.onNodeWithContentDescription("Heading").performClick()
+        field.performTextInput("\n")
+        compose.onNodeWithContentDescription("Checklist").performClick()
+        field.performTextInput("read")
+        field.performTextInput("\n")
+        field.performTextInput("note")
+        assertEquals("# Plan\n- [ ] read\n- [ ] note", text)
+        compose.onNodeWithContentDescription("Bold").performClick()
+        field.performTextInput("key")
+        assertEquals("# Plan\n- [ ] read\n- [ ] note**key**", text)
+        compose.onNodeWithContentDescription("Undo").performClick()
+        compose.onNodeWithContentDescription("Undo").performClick()
+        assertEquals("# Plan\n- [ ] read\n- [ ] note", text)
+        compose.onNodeWithContentDescription("Redo").performClick()
+        assertEquals("# Plan\n- [ ] read\n- [ ] note****", text)
+    }
+
+    @Test
+    fun `checklists in saved notes can be ticked`() {
+        var ticked: Int? = null
+        show { BookNotesScreen(book(1, "Emma"), listOf(note(1, text = "# Jobs\n- [ ] milk\n- [x] **eggs**", quote = null)), {}, { _, line -> ticked = line }) {} }
+        compose.onNodeWithText("Jobs").assertExists()
+        compose.onNodeWithText("☑ eggs").assertIsOn()
+        compose.onNodeWithText("☐ milk").assertIsOff().performClick()
+        assertEquals(1, ticked)
     }
 
     @Test

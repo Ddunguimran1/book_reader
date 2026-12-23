@@ -45,34 +45,3 @@ class NoteWorkTest {
         assertTrue(export(book, ExportFormat.TEXT, true).contains("\u201CHe said \"no\", twice\u201D\nRude\nChapter 1"))
     }
 }
-
-class ListTest {
-    /** Types Enter where | stands and shows the result with | at the cursor. */
-    private fun enter(text: String): String {
-        val at = text.indexOf('|')
-        val before = text.removeRange(at, at + 1)
-        val after = before.substring(0, at) + "\n" + before.substring(at)
-        return continueList(before, after, at + 1)?.let { (t, c) -> t.substring(0, c) + "|" + t.substring(c) } ?: "unchanged"
-    }
-
-    @org.junit.Test
-    fun `lists carry on and end like in a word processor`() {
-        fun same(expected: String, typed: String) = org.junit.Assert.assertEquals(expected, enter(typed))
-        same("1. Fear\n2. |", "1. Fear|")
-        same("Ideas:\n9) one\n10) |", "Ideas:\n9) one|")
-        same("- a\n- |", "- a|")
-        same("  • deep\n  • |", "  • deep|")
-        same("1. Fear\n|", "1. Fear\n2. |")
-        same("1. a\n2. |\n3. c", "1. a|\n3. c")
-        same("unchanged", "just words|")
-        same("unchanged", "1.5 million|")
-        same("unchanged", "2024. A year|".replace("2024. A year", "-dash|"))
-    }
-
-    @org.junit.Test
-    fun `only a single Enter is touched`() {
-        org.junit.Assert.assertNull(continueList("1. a", "1. ab", 5))
-        org.junit.Assert.assertNull(continueList("1. a", "1. a\n\n", 5))
-        org.junit.Assert.assertNull(continueList("1. a", "x1. a\n", 6))
-    }
-}

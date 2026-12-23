@@ -1,5 +1,6 @@
 package com.bookreader.app.reader
 
+import com.bookreader.app.notes.toggleCheck
 import kotlinx.coroutines.flow.flowOf
 import com.bookreader.app.pdftext.TextVersions
 import com.bookreader.app.pdftext.Making
@@ -221,6 +222,8 @@ class ReaderViewModel(
         note.id == 0L -> books.insert(note)
         else -> { if (note != notes.value.firstOrNull { it.id == note.id }) books.update(note.copy(changedAt = now())); note.id }
     }
+
+    fun tick(note: Note, line: Int) { keep { books.update(note.copy(text = toggleCheck(note.text, line), changedAt = now())) } }
 
     fun deleteNote(note: Note) {
         draft.value = null
